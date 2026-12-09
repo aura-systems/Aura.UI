@@ -99,7 +99,7 @@ namespace Aura.UI.Parser
     /// <summary>
     /// Class representing whole DOM XML document
     /// </summary>
-    class NanoXMLDocument : NanoXMLBase
+    public class NanoXMLDocument : NanoXMLBase
     {
         private NanoXMLNode rootNode;
         private List<NanoXMLAttribute> declarations = new List<NanoXMLAttribute>();
@@ -328,7 +328,7 @@ namespace Aura.UI.Parser
         }
     }
 
-    class XMLParsingException : Exception
+    public class XMLParsingException : Exception
     {
         public XMLParsingException(string message) : base(message)
         {
