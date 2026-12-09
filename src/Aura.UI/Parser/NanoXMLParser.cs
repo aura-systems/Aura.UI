@@ -1,3 +1,14 @@
+// NanoXML, under the Code Project Open License: LICENSE.md, in this folder.
+//
+// What changed in this file, as section 3 of that license asks:
+// - In Aura Operating System, which this copy comes from
+//   (SRC/Aura_OS/System/Parser/NanoXMLParser.cs, added there on 2024-02-12): a leading byte
+//   order mark of the document is skipped (2026-10-02), and the five predefined entities are
+//   decoded in attribute values and in text (2026-10-03).
+// - In Aura.UI (https://github.com/aura-systems/Aura.UI): the namespace became Aura.UI.Parser
+//   and the file's own byte order mark was dropped (2026-11-19), and NanoXMLDocument and
+//   XMLParsingException were made public (2026-12-09).
+
 using System;
 using System.Collections.Generic;
 
@@ -99,7 +110,7 @@ namespace Aura.UI.Parser
     /// <summary>
     /// Class representing whole DOM XML document
     /// </summary>
-    class NanoXMLDocument : NanoXMLBase
+    public class NanoXMLDocument : NanoXMLBase
     {
         private NanoXMLNode rootNode;
         private List<NanoXMLAttribute> declarations = new List<NanoXMLAttribute>();
@@ -328,7 +339,7 @@ namespace Aura.UI.Parser
         }
     }
 
-    class XMLParsingException : Exception
+    public class XMLParsingException : Exception
     {
         public XMLParsingException(string message) : base(message)
         {

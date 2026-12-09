@@ -72,6 +72,7 @@ The rest of the differences:
 - `ResourceManager` holds the kit's own icons. The lookup of a package's icons stayed in Aura. A missing icon throws `KeyNotFoundException` instead of stopping the kernel.
 - `WindowManager` has `DrawHostLayers()`, empty, where Aura draws its applications, and `HasDirtyComponents()` for a host that draws a frame only when something changed.
 - `ControlNode.MarkPlaced`, `ControlNode.ChangedSincePlaced` and the setters of `Window.MaxWidth` and `MaxHeight` are public: the layout loader that calls them is now in another assembly.
+- `NanoXMLDocument` and `XMLParsingException` are public for the same reason: a host parses its own XML files (a layout, a package's manifest) with the kit's parser.
 - One fix: a component's absolute position is computed in its constructor. In Aura a root component created away from (0, 0) and never moved keeps an absolute position of (0, 0), so `IsInside` tests the wrong rectangle. PegasiOS's navigation bar, at the bottom of the screen, did not get its taps until this was fixed. Aura's constructor is the same code.
 
 ## Known limits
