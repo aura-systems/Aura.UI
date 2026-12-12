@@ -14,7 +14,7 @@ The kit is not published as a package. A kernel builds it from a clone of this r
 </ItemGroup>
 ```
 
-The kit builds against `Cosmos.Kernel.System` 3.0.97, set in `Directory.Build.props`. A kernel on another Cosmos release passes its own to the build, so that both ask for the same one: `-p:CosmosVersion=3.0.96`. The kit compiles against 3.0.96 as well; that build was not booted, and no other release was tried.
+The kit builds against `Cosmos.Kernel.System` 3.0.101, set in `Directory.Build.props`. A kernel on another Cosmos release passes its own to the build, so that both ask for the same one: `-p:CosmosVersion=3.0.97`. The kit compiles against 3.0.97 and 3.0.96 as well: PegasiOS ran it on 3.0.97 until it moved to 3.0.101, and the 3.0.96 build was not booted.
 
 Why no package: the `Aura.UI` on nuget.org is another library (controls for Avalonia), with a 0.1.0 of its own. A package under that ID, restored by a kernel that also reads nuget.org, could be taken for that one. The project is marked not packable until the package has an ID of its own.
 

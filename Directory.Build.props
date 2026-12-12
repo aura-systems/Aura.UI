@@ -7,7 +7,7 @@
       dotnet build -p:CosmosVersion=3.0.96
   -->
   <PropertyGroup>
-    <CosmosVersion Condition="'$(CosmosVersion)' == ''">3.0.97</CosmosVersion>
+    <CosmosVersion Condition="'$(CosmosVersion)' == ''">3.0.101</CosmosVersion>
   </PropertyGroup>
 
 </Project>
