@@ -44,9 +44,33 @@ Two rules the code relies on:
 - Create components after `Gui.Initialize`: a component registers with the window manager in its constructor.
 - The window manager draws a changed child into its parent, but a parent whose `Draw` clears it must draw its children again itself (`child.Draw(parent)`). Aura's `Application` does it for a window's controls; `Aura.UI.Touch.Container` does it for a screen made of touch controls.
 
+## Components
+
+`Aura.UI.Components` has the components of Aura's desktop, which the kit started from. Those with a frame take it from `Gui.Theme`, which `Gui.Initialize` loads with the Suave skin.
+
+| Component | What it is |
+|---|---|
+| `Component` | the base of every other: a place in its parent, a buffer it draws in, children, and a frame of the skin for each of its states (normal, highlighted, pressed) |
+| `Button` | a text, a picture or both, with a `Click` |
+| `Label` | a text, on as many lines as it has line breaks |
+| `Checkbox` | a box to check and its text |
+| `Slider` | a horizontal slider, from 0 to 255 |
+| `DropDown` | a button that shows the selected item and opens the others under it |
+| `ListBox` | a list of text rows, each with an optional icon of 16x16: a click or the arrows select one, Enter or a double click opens it, and a scroll bar comes once the rows outgrow the box |
+| `TextBox` | text typed on one line or several, with a selection, the clipboard, and a mode for a password |
+| `Picture` | a bitmap, blended by its alpha |
+| `Panel` | a rectangle of one color or of a gradient between two, with or without borders |
+| `Surface` | a surface the host's code draws on, which tells it where the pointer pressed, moved and let go |
+| `Window` | a window: a frame, a bar with its name, and the buttons that close and minimize it |
+| `RightClick`, `RightClickEntry`, `EditMenu` | a menu on a right click and its entries, and the Cut, Copy and Paste menu of a text box |
+
+`Aura.UI.Layout` has the nodes that place components the way a layout file says: `StackNode`, `GridNode` with its `RowNode`, `PanelNode`, and `ControlNode` for a control. The loader that builds them from a file stayed in Aura.
+
+Which of these ran in a virtual machine is under [Checked](#checked).
+
 ## Touch controls
 
-`Aura.UI.Touch` has the controls for a finger. They were written for PegasiOS's shell, whose screens and apps are made of them. The kit's other components come from a desktop: they click when the button goes down, and some of their sizes fit a small font.
+`Aura.UI.Touch` has the controls for a finger. They were written for PegasiOS's shell, whose screens and apps are made of them. The components above come from a desktop: they click when the button goes down, and some of their sizes fit a small font.
 
 | Control | What it is |
 |---|---|
