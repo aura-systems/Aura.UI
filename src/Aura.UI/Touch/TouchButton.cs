@@ -11,8 +11,8 @@ namespace Aura.UI.Touch
     /// <summary>
     /// A button for a finger: a frame of the touch skin, another one while it is pressed, and a
     /// Click called when the finger lifts on it. The kit's Button clicks when the press starts,
-    /// which suits a mouse; a tap is a press and a release that both land on the control, so a
-    /// finger that slides off cancels it. The other tappable controls derive from
+    /// which suits a mouse; a tap is a press and a release that both land on the component, so a
+    /// finger that slides off cancels it. The other tappable components derive from
     /// this one, each with frames of its own.
     /// </summary>
     public class TouchButton : Button
@@ -25,9 +25,9 @@ namespace Aura.UI.Touch
         {
         }
 
-        /// <summary>A tappable control with frames of its own.</summary>
-        /// <param name="normalFrame">The frame of the skin drawn while the control is at rest, null for none.</param>
-        /// <param name="pressedFrame">The frame of the skin drawn while the control is pressed, null for none.</param>
+        /// <summary>A tappable component with frames of its own.</summary>
+        /// <param name="normalFrame">The frame of the skin drawn while the component is at rest, null for none.</param>
+        /// <param name="pressedFrame">The frame of the skin drawn while the component is pressed, null for none.</param>
         protected TouchButton(string? text, int x, int y, int width, int height, string? normalFrame, string? pressedFrame)
             : base(text, x, y, width, height)
         {
@@ -51,7 +51,7 @@ namespace Aura.UI.Touch
             }
             else if (_held && !pointer.IsLeftButtonDown)
             {
-                // A tap is the release seen on the control. A control hidden while it was held (Back
+                // A tap is the release seen on the component. A component hidden while it was held (Back
                 // from a key) comes back with the button already up: that one is not a tap.
                 _held = false;
                 if (inside && pointer.IsLeftButtonReleased)
@@ -69,14 +69,14 @@ namespace Aura.UI.Touch
             }
         }
 
-        /// <summary>The finger lifted on the control. Calls Click.</summary>
+        /// <summary>The finger lifted on the component. Calls Click.</summary>
         protected virtual void OnTap()
         {
             Click?.Invoke();
         }
 
         /// <summary>
-        /// Gives the control the frames of the skin it shows: one at rest, one while it is pressed,
+        /// Gives the component the frames of the skin it shows: one at rest, one while it is pressed,
         /// either of them null for nothing. They replace the three the kit's Button took from the
         /// kit's skin. A finger does not hover, so the kit's highlighted frame is the one at rest.
         /// </summary>
@@ -86,12 +86,12 @@ namespace Aura.UI.Touch
             SetHighlightedFrame(FrameOrNone(normalFrame));
             SetPressedFrame(FrameOrNone(pressedFrame));
 
-            // The frame shown is the one of the state the control is in now.
+            // The frame shown is the one of the state the component is in now.
             UpdateFrame();
             MarkDirty();
         }
 
-        /// <summary>The frame of the state the control is in, over the whole control, and its text in the middle.</summary>
+        /// <summary>The frame of the state the component is in, over the whole component, and its text in the middle.</summary>
         public override void Draw()
         {
             Clear(Color.Transparent);
