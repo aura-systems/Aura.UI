@@ -17,7 +17,8 @@ namespace Aura.UI.Touch
     /// <para>
     /// The frames a touch skin has, each component asking for its own when it is created:
     /// "button.normal" and "button.pressed" (TouchButton), "button.quiet.normal" and
-    /// "button.quiet.pressed" (QuietButton), "list", "list.selection", "list.separator" and
+    /// "button.quiet.pressed" (QuietButton; ProgressButton draws its progress with
+    /// "button.quiet.normal" and "button.normal"), "list", "list.selection", "list.separator" and
     /// "list.arrow" (Card, CardRow, TouchList, CommandBar), "list.mask", "check.mark.off",
     /// "check.mark.on" and "rail.vertical.thumb" (TouchList), "window.dialog" (Dialog),
     /// "input.normal" and "cursor.caret" (TextField), "window.bar", "button.key.normal",
