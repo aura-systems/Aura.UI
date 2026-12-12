@@ -76,6 +76,7 @@ Which of these ran in a virtual machine is under [Checked](#checked).
 |---|---|
 | `Container` | a component that owns the ones on it: it updates them, and draws them again when one changed |
 | `TouchButton`, `QuietButton` | a button that taps when the finger lifts on it, and the second button of a dialog |
+| `ProgressButton` | a button that fills from the left while what it started is under way |
 | `ScaledLabel` | one line of text drawn larger than the font |
 | `Card`, `CardRow` | a panel of rows, each a title and a value |
 | `TouchList`, `TouchListRow` | a list a finger scrolls and throws: a row has a title and may have a picture, a note and a detail; a tap selects, a finger that stays is a hold, and rows can be marked |
@@ -140,7 +141,7 @@ The rest of the differences:
 
 In the PinePhone virtual machine, on PegasiOS: the Suave skin and the icons load from the embedded resources; `Button`, `Checkbox`, `Slider`, `ListBox`, `DropDown` and `TextBox` draw; a click reaches the button and the check box, a drag moves the slider, the drop-down opens, and keys typed on the virtual keyboard land in the focused text box. `Window`, `Surface`, `RightClick` on a right click, `GridNode` and the clipboard shortcuts were compiled and not exercised.
 
-The touch components run in PegasiOS's shell and in its apps, and are checked there, in the same virtual machine: its scenarios tap the buttons, drag and throw a list of 1100 rows, mark rows, tap the commands of a bar, answer the dialogs and type a name on the keyboard. A `CardRow` with a `Click` was compiled and not exercised.
+The touch components run in PegasiOS's shell and in its apps, and are checked there, in the same virtual machine: its scenarios tap the buttons, drag and throw a list of 1100 rows, mark rows, tap the commands of a bar, answer the dialogs, type a name on the keyboard and install an app, whose button fills as the install goes. A `CardRow` with a `Click` was compiled and not exercised.
 
 ## Credits and licenses
 
