@@ -13,7 +13,7 @@ namespace Aura.UI.Touch
 {
     /// <summary>
     /// The keyboard on the screen: letters, and a second page of digits and signs. A tap on a key
-    /// types it as a key of a real keyboard would, into the keys the controls read, so
+    /// types it as a key of a real keyboard would, into the keys the components read, so
     /// what takes the keys does not know which keyboard typed. Shift holds for one letter, and
     /// Backspace repeats while the finger stays on it.
     /// </summary>
@@ -176,7 +176,7 @@ namespace Aura.UI.Touch
             }
         }
 
-        /// <summary>Does what a key does: types into the keys the controls read, or changes what the keyboard shows.</summary>
+        /// <summary>Does what a key does: types into the keys the components read, or changes what the keyboard shows.</summary>
         private void Type(KeyCap key)
         {
             switch (key.Kind)

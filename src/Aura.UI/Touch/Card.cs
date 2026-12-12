@@ -4,7 +4,7 @@
 
 namespace Aura.UI.Touch
 {
-    /// <summary>A panel that groups rows and controls on a screen: the skin's frame of a list.</summary>
+    /// <summary>A panel that groups rows and components on a screen: the skin's frame of a list.</summary>
     public sealed class Card : Container
     {
         public Card(int x, int y, int width, int height) : base(x, y, width, height, "list")

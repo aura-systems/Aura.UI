@@ -11,7 +11,7 @@ namespace Aura.UI.Touch
     /// A component that owns the components on it: it updates them, and when one of them changed it
     /// draws its frame again and all of them over it. The kit draws a component into its parent
     /// but leaves the parent to say when; this is the answer for an interface made of touch
-    /// controls, the same for a bar, a card and a whole screen.
+    /// components, the same for a bar, a card and a whole screen.
     /// </summary>
     public class Container : Component
     {

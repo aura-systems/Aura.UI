@@ -7,7 +7,7 @@ using System.Collections.Generic;
 
 namespace Aura.UI.Touch
 {
-    /// <summary>Cuts a text into the lines a control is wide enough for.</summary>
+    /// <summary>Cuts a text into the lines a component is wide enough for.</summary>
     public static class TextLines
     {
         /// <summary>
