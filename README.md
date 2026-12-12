@@ -42,7 +42,33 @@ screen.Display();
 Two rules the code relies on:
 
 - Create components after `Gui.Initialize`: a component registers with the window manager in its constructor.
-- The window manager draws a changed child into its parent, but a parent whose `Draw` clears it must draw its children again itself (`child.Draw(parent)`). Aura's `Application` does it for a window's controls; PegasiOS's `Container` (`src/PegasiOS/Shell/Controls` in its repository) does it for its shell.
+- The window manager draws a changed child into its parent, but a parent whose `Draw` clears it must draw its children again itself (`child.Draw(parent)`). Aura's `Application` does it for a window's controls; `Aura.UI.Touch.Container` does it for a screen made of touch controls.
+
+## Touch controls
+
+`Aura.UI.Touch` has the controls for a finger. They were written for PegasiOS's shell, whose screens and apps are made of them. The kit's other components come from a desktop: they click when the button goes down, and some of their sizes fit a small font.
+
+| Control | What it is |
+|---|---|
+| `Container` | a component that owns the ones on it: it updates them, and draws them again when one changed |
+| `TouchButton`, `QuietButton` | a button that taps when the finger lifts on it, and the second button of a dialog |
+| `ScaledLabel` | one line of text drawn larger than the font |
+| `Card`, `CardRow` | a panel of rows, each a title and a value |
+| `TouchList`, `TouchListRow` | a list a finger scrolls and throws: a row has a title and may have a picture, a note and a detail; a tap selects, a finger that stays is a hold, and rows can be marked |
+| `CommandBar`, `Command` | a bar of commands, each a picture over a word |
+| `Dialog`, `DialogLayer` | a question asked over a screen, and the layer that dims the screen under it |
+| `TextField`, `TouchKeyboard` | one line of text, and the keyboard on the screen, which types in it through `KeyboardInput` |
+| `TextLines` | cuts a text into the lines a control is wide enough for |
+
+They are not drawn with Suave: the kit has no touch skin of its own. The host loads one, in the kit's skin format, and hands it over once, before it creates a touch control:
+
+```csharp
+ThemeManager skin = new ThemeManager();
+skin.Load(xml, name => bitmapBytes);            // the host's own files
+TouchSkin.Use(skin, text, dimText, offText);    // with the three colors of the controls' text
+```
+
+`TouchSkin`'s summary lists the frames each control asks for. PegasiOS's skin has them all; `scripts/make-skin.py`, in its repository, draws it.
 
 ## What changed from Aura's code
 
@@ -73,19 +99,24 @@ The rest of the differences:
 - `WindowManager` has `DrawHostLayers()`, empty, where Aura draws its applications, and `HasDirtyComponents()` for a host that draws a frame only when something changed.
 - `ControlNode.MarkPlaced`, `ControlNode.ChangedSincePlaced` and the setters of `Window.MaxWidth` and `MaxHeight` are public: the layout loader that calls them is now in another assembly.
 - `NanoXMLDocument` and `XMLParsingException` are public for the same reason: a host parses its own XML files (a layout, a package's manifest) with the kit's parser.
+- `Aura.UI.Touch` is new: Aura has none of it. Its files are annotated for nullable reference types.
 - One fix: a component's absolute position is computed in its constructor. In Aura a root component created away from (0, 0) and never moved keeps an absolute position of (0, 0), so `IsInside` tests the wrong rectangle. PegasiOS's navigation bar, at the bottom of the screen, did not get its taps until this was fixed. Aura's constructor is the same code.
 
 ## Known limits
 
 - Some sizes assume Aura's 8x16 font: a `Checkbox` is 13 pixels high and a context menu or drop-down row 20, so a taller font is cut there. `Button`, `Label`, `ListBox` and `TextBox` drew whole with the kernel's 16x32 font.
-- A click is sent when the button goes down, as on a desktop. A control for a finger wants the release: PegasiOS's `TouchButton` shows how to build it on `PointerManager.IsLeftPressOn` and `IsLeftButtonReleased`.
+- A click is sent when the button goes down, as on a desktop. A control for a finger wants the release: `Aura.UI.Touch.TouchButton` builds it on `PointerManager.IsLeftPressOn` and `IsLeftButtonReleased`.
+- The touch controls have the sizes of a phone's panel 720 pixels wide and of a 16x32 font: a row is 80 pixels high, a key 84. They do not scale.
+- The kit has no touch skin: without one from the host (`TouchSkin.Use`), a touch control throws when it is created.
 - The state is static (`Gui`, `Component.Components`): one interface per kernel.
-- The code is not annotated for nullable reference types.
+- Outside `Touch/`, the code is not annotated for nullable reference types.
 - No test project yet.
 
 ## Checked
 
 In the PinePhone virtual machine, on PegasiOS: the Suave skin and the icons load from the embedded resources; `Button`, `Checkbox`, `Slider`, `ListBox`, `DropDown` and `TextBox` draw; a click reaches the button and the check box, a drag moves the slider, the drop-down opens, and keys typed on the virtual keyboard land in the focused text box. `Window`, `Surface`, `RightClick` on a right click, `GridNode` and the clipboard shortcuts were compiled and not exercised.
+
+The touch controls run in PegasiOS's shell and in its apps, and are checked there, in the same virtual machine: its scenarios tap the buttons, drag and throw a list of 1100 rows, mark rows, tap the commands of a bar, answer the dialogs and type a name on the keyboard. A `CardRow` with a `Click` was compiled and not exercised.
 
 ## Credits and licenses
 
