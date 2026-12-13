@@ -85,6 +85,7 @@ Which of these ran in a virtual machine is under [Checked](#checked).
 | `CommandBar`, `Command` | a bar of commands, each a picture over a word |
 | `Dialog`, `DialogLayer` | a question asked over a screen, and the layer that dims the screen under it |
 | `TextField`, `TouchKeyboard` | one line of text, and the keyboard on the screen, which types in it through `KeyboardInput` |
+| `TextArea` | a text of many lines a finger scrolls and throws: a tap puts the caret where it lands and starts the editing, and the host shows a `TouchKeyboard` where its screen has room, whose Shift the area turns on at the start of a line. The arrows of a keyboard plugged in move the caret too |
 | `TextLines` | cuts a text into the lines a component is wide enough for |
 
 They are not drawn with Suave: the kit has no touch skin of its own. The host loads one, in the kit's skin format, and hands it over once, before it creates a touch component:
@@ -143,7 +144,7 @@ The rest of the differences:
 
 In the PinePhone virtual machine, on PegasiOS: the Suave skin and the icons load from the embedded resources; `Button`, `Checkbox`, `Slider`, `ListBox`, `DropDown` and `TextBox` draw; a click reaches the button and the check box, a drag moves the slider, the drop-down opens, and keys typed on the virtual keyboard land in the focused text box. `Window`, `Surface`, `RightClick` on a right click, `GridNode` and the clipboard shortcuts were compiled and not exercised.
 
-The touch components run in PegasiOS's shell and in its apps, and are checked there, in the same virtual machine: its scenarios tap the buttons, drag and throw a list of 1100 rows, mark rows, tap the commands of a bar, answer the dialogs, type a name on the keyboard and install an app, whose button fills as the install goes, turn switches on and off, pick a color of a grid of swatches, and tap the rows of a card that have a `Click`.
+The touch components run in PegasiOS's shell and in its apps, and are checked there, in the same virtual machine: its scenarios tap the buttons, drag and throw a list of 1100 rows, mark rows, tap the commands of a bar, answer the dialogs, type a name on the keyboard and install an app, whose button fills as the install goes, turn switches on and off, pick a color of a grid of swatches, tap the rows of a card that have a `Click`, and open a text area, type in it with the keys of both keyboards and hide its keyboard.
 
 ## Credits and licenses
 
