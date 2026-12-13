@@ -2,6 +2,8 @@
 
 #nullable enable
 
+using Aura.UI.Components;
+
 namespace Aura.UI.Touch
 {
     /// <summary>A panel that groups rows and components on a screen: the skin's frame of a list.</summary>
@@ -26,6 +28,18 @@ namespace Aura.UI.Touch
             }
 
             return card;
+        }
+
+        /// <summary>
+        /// Puts a component on the right of a row of the card, centered on the row's height: a
+        /// <see cref="Switch"/>, in place of the row's value.
+        /// </summary>
+        /// <param name="rightPadding">Space between the component and the card's right edge.</param>
+        public void AddAccessory(CardRow row, Component accessory, int rightPadding)
+        {
+            accessory.X = Width - rightPadding - accessory.Width;
+            accessory.Y = row.Y + ((row.Height - accessory.Height) / 2);
+            AddChild(accessory);
         }
     }
 }
