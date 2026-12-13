@@ -4,13 +4,13 @@
 
 using System.Drawing;
 using Aura.UI.Components;
-using Cosmos.Kernel.System.Graphics;
 
 namespace Aura.UI.Touch
 {
     /// <summary>
-    /// One line of text drawn larger than the font: each pixel of the font becomes a square of
-    /// Scale pixels. For a clock and a screen's title, until the host has a font of each size.
+    /// One line of text drawn Scale times larger than the font, for a clock or a screen's title:
+    /// an <see cref="OutlineFont"/> at that size, a bitmap font with each of its pixels made a
+    /// square of Scale pixels.
     /// </summary>
     public sealed class ScaledLabel : Component
     {
@@ -39,12 +39,12 @@ namespace Aura.UI.Touch
             }
         }
 
-        public override int PreferredWidth => Gui.Font.MeasureString(_text) * _scale;
+        public override int PreferredWidth => TextDrawing.MeasureString(Gui.Font, _text, _scale);
 
         public override int PreferredHeight => Gui.Font.Height * _scale;
 
         public ScaledLabel(string text, Color color, int scale, int x, int y)
-            : base(x, y, Gui.Font.MeasureString(text) * scale, Gui.Font.Height * scale)
+            : base(x, y, TextDrawing.MeasureString(Gui.Font, text, scale), Gui.Font.Height * scale)
         {
             _text = text;
             _color = color;
@@ -64,11 +64,7 @@ namespace Aura.UI.Touch
                 return;
             }
 
-            // The text at the font's size, then stretched onto the label.
-            Canvas glyphs = new(Gui.Font.MeasureString(_text), Gui.Font.Height);
-            glyphs.Clear(Color.Transparent);
-            glyphs.DrawString(_text, Gui.Font, _color, 0, 0);
-            GetBuffer().DrawCanvas(glyphs, 0, 0, Width, Height);
+            TextDrawing.DrawString(GetBuffer(), _text, Gui.Font, _color, 0, 0, _scale);
         }
     }
 }

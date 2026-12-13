@@ -16,11 +16,11 @@ namespace Aura.UI.Components
 
         private string _text;
 
-        // The text cut at its '\n's, and its longest line.
+        // The text cut at its '\n's, and the width of its longest line.
         private string[] _lines;
-        private int _columns;
+        private int _textWidth;
 
-        public Label(string text, Color color, int x, int y) : base(x, y, Columns(text) * Gui.Font.Width, LineCount(text) * Gui.Font.Height)
+        public Label(string text, Color color, int x, int y) : base(x, y, TextWidth(text), LineCount(text) * Gui.Font.Height)
         {
             TextColor = color;
             SetText(text);
@@ -59,7 +59,7 @@ namespace Aura.UI.Components
         /// <summary>
         /// The text's size in Gui.Font: its longest line by its number of lines.
         /// </summary>
-        public override int PreferredWidth => _columns * Gui.Font.Width;
+        public override int PreferredWidth => _textWidth;
         public override int PreferredHeight => _lines.Length * Gui.Font.Height;
 
         public override void Draw()
@@ -79,7 +79,7 @@ namespace Aura.UI.Components
         {
             _text = text ?? "";
             _lines = _text.Split('\n');
-            _columns = Columns(_text);
+            _textWidth = TextWidth(_text);
         }
 
         private static int LineCount(string text)
@@ -87,19 +87,19 @@ namespace Aura.UI.Components
             return string.IsNullOrEmpty(text) ? 1 : text.Split('\n').Length;
         }
 
-        private static int Columns(string text)
+        private static int TextWidth(string text)
         {
-            int columns = 0;
+            int width = 0;
 
             if (text != null)
             {
                 foreach (string line in text.Split('\n'))
                 {
-                    columns = Math.Max(columns, line.Length);
+                    width = Math.Max(width, Gui.Font.MeasureString(line));
                 }
             }
 
-            return columns;
+            return width;
         }
     }
 }

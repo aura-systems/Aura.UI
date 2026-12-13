@@ -114,7 +114,7 @@ namespace Aura.UI.Components
 
                 if (TextAlignStyle == TextAlign.Center)
                 {
-                    int textWidth = Text.Length * Gui.Font.Width;
+                    int textWidth = Gui.Font.MeasureString(Text);
                     textX = (Width / 2) - (textWidth / 2);
                 }
                 else

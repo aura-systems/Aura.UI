@@ -6,6 +6,7 @@ using System;
 using System.Drawing;
 using Aura.UI.Components;
 using Aura.UI.Skin;
+using Cosmos.Kernel.System.Graphics.Fonts;
 using Cosmos.Kernel.System.Input;
 
 namespace Aura.UI.Touch
@@ -88,18 +89,26 @@ namespace Aura.UI.Touch
             DrawFrame(Frame, 0, 0, Width, Height);
 
             // The end of the text, as many characters as the field has room for before the mark.
-            int characterWidth = Gui.Font.Width;
-            int columns = Math.Max(0, (Width - (Padding * 2) - CaretGap - CaretWidth) / characterWidth);
-            int first = Math.Max(0, _text.Length - columns);
-            int textY = (Height - Gui.Font.Height) / 2;
-            int argb = TouchSkin.TextColor.ToArgb();
-            for (int i = first; i < _text.Length; i++)
+            Font font = Gui.Font;
+            int room = Width - (Padding * 2) - CaretGap - CaretWidth;
+            int first = _text.Length;
+            int used = 0;
+            while (first > 0 && used + font.GetAdvance(_text[first - 1]) <= room)
             {
-                DrawChar(_text[i], Gui.Font, argb, Padding + ((i - first) * characterWidth), textY);
+                first--;
+                used += font.GetAdvance(_text[first]);
             }
 
-            int caretX = Padding + ((_text.Length - first) * characterWidth) + CaretGap;
-            DrawFrame(_caret, caretX, textY, CaretWidth, Gui.Font.Height);
+            int textY = (Height - font.Height) / 2;
+            int argb = TouchSkin.TextColor.ToArgb();
+            int x = Padding;
+            for (int i = first; i < _text.Length; i++)
+            {
+                DrawChar(_text[i], font, argb, x, textY);
+                x += font.GetAdvance(_text[i]);
+            }
+
+            DrawFrame(_caret, x + CaretGap, textY, CaretWidth, font.Height);
         }
 
         /// <summary>Whether a key's character is one a text holds, as the UI kit's text box takes it.</summary>

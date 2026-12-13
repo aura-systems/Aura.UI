@@ -636,7 +636,7 @@ namespace Aura.UI.Components
         {
             if (str != null && font != null)
             {
-                _buffer.DrawString(str, font, color, x, y);
+                TextDrawing.DrawString(_buffer, str, font, color, x, y);
             }
         }
 
@@ -644,7 +644,7 @@ namespace Aura.UI.Components
         {
             if (font != null)
             {
-                _buffer.DrawChar(c, font, Color.FromArgb(color), x, y);
+                TextDrawing.DrawChar(_buffer, c, font, Color.FromArgb(color), x, y);
             }
         }
 
