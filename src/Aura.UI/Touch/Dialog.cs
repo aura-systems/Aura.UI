@@ -54,7 +54,7 @@ namespace Aura.UI.Touch
             set
             {
                 _message = value;
-                _lines = TextLines.Wrap(value, (Width - (Padding * 2)) / Gui.Font.Width, MaxLines);
+                _lines = TextLines.Wrap(value, Gui.Font, Width - (Padding * 2), MaxLines);
                 Compose();
             }
         }

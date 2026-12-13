@@ -140,7 +140,7 @@ namespace Aura.UI.Touch
                 {
                     case KeyKind.Character:
                         char character = _isShifted ? char.ToUpperInvariant(key.Character) : key.Character;
-                        DrawChar(character, Gui.Font, TouchSkin.TextColor.ToArgb(), key.X + ((key.Width - Gui.Font.Width) / 2), key.Y + textY);
+                        DrawChar(character, Gui.Font, TouchSkin.TextColor.ToArgb(), key.X + ((key.Width - Gui.Font.GetAdvance(character)) / 2), key.Y + textY);
                         break;
                     case KeyKind.Page:
                         string name = _signs ? LettersName : SignsName;

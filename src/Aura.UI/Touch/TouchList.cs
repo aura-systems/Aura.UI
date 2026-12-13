@@ -8,6 +8,7 @@ using System.Diagnostics;
 using System.Drawing;
 using Aura.UI.Components;
 using Aura.UI.Skin;
+using Cosmos.Kernel.System.Graphics.Fonts;
 
 namespace Aura.UI.Touch
 {
@@ -549,32 +550,41 @@ namespace Aura.UI.Touch
         }
 
         /// <summary>
-        /// Draws a text in a width: whole when it fits, and when it does not, cut a character
-        /// short of the width, with three dots.
+        /// Draws a text in a width: whole when it fits, and when it does not, as much of it as
+        /// leaves room for three dots after it.
         /// </summary>
         private void DrawFitted(string text, Color color, int x, int y, int width)
         {
-            int characterWidth = Gui.Font.Width;
-            if (text.Length * characterWidth <= width)
+            Font font = Gui.Font;
+            if (font.MeasureString(text) <= width)
             {
-                DrawString(text, Gui.Font, color, x, y);
+                DrawString(text, font, color, x, y);
                 return;
             }
 
-            int kept = Math.Max(0, (width / characterWidth) - 1 - Ellipsis.Length);
+            // Drawn a character at a time, where their advances put them.
+            int room = width - font.MeasureString(Ellipsis);
             int argb = color.ToArgb();
-            for (int i = 0; i < kept; i++)
+            int used = 0;
+            for (int i = 0; i < text.Length; i++)
             {
-                DrawChar(text[i], Gui.Font, argb, x + (i * characterWidth), y);
+                int advance = font.GetAdvance(text[i]);
+                if (used + advance > room)
+                {
+                    break;
+                }
+
+                DrawChar(text[i], font, argb, x + used, y);
+                used += advance;
             }
 
-            DrawString(Ellipsis, Gui.Font, color, x + (kept * characterWidth), y);
+            DrawString(Ellipsis, font, color, x + used, y);
         }
 
         private void DrawPlaceholder()
         {
             int fontHeight = Gui.Font.Height;
-            List<string> lines = TextLines.Wrap(_placeholder, (Width - (Padding * 2)) / Gui.Font.Width, Math.Max(1, Height / fontHeight));
+            List<string> lines = TextLines.Wrap(_placeholder, Gui.Font, Width - (Padding * 2), Math.Max(1, Height / fontHeight));
             int top = (Height - (lines.Count * fontHeight)) / 2;
             for (int i = 0; i < lines.Count; i++)
             {

@@ -23,9 +23,9 @@ namespace Aura.UI.Components
         private Button _check;
         private bool _checked;
 
-        public Checkbox(string text, Color color, int x, int y, bool isChecked = false) : base(x, y, (text.Length * Gui.Font.Width) + 13 + 6, 13)
+        public Checkbox(string text, Color color, int x, int y, bool isChecked = false) : base(x, y, Gui.Font.MeasureString(text) + 13 + 6, 13)
         {
-            _check = new Button((text.Length * Gui.Font.Width) + 3, 0, 13, 13);
+            _check = new Button(Gui.Font.MeasureString(text) + 3, 0, 13, 13);
             _check.SetNormalFrame(Gui.Theme.GetFrame("check.off.normal"));
             _check.SetHighlightedFrame(Gui.Theme.GetFrame("check.off.highlighted"));
             _check.Click = new Action(() =>

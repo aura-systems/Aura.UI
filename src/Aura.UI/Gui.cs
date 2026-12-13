@@ -16,7 +16,10 @@ namespace Aura.UI
     public static class Gui
     {
         /// <summary>
-        /// The font a component draws its text in unless it is given another. Fixed width.
+        /// The font a component draws its text in unless it is given another: a bitmap font, or an
+        /// <see cref="OutlineFont"/>. Its Height is the height of a line of text. The touch
+        /// components measure their text with it; Aura's TextBox and ListBox lay text out in
+        /// cells of its Width.
         /// </summary>
         public static Font Font { get; set; }
 
@@ -66,7 +69,7 @@ namespace Aura.UI
         /// Starts the kit on that screen with the default theme (Suave) and the kit's window manager.
         /// </summary>
         /// <param name="screen">The canvas the frames are composed on.</param>
-        /// <param name="font">The default font, fixed width.</param>
+        /// <param name="font">The default font.</param>
         public static void Initialize(Canvas screen, Font font)
         {
             Initialize(screen, font, new WindowManager());

@@ -2,8 +2,8 @@
 
 #nullable enable
 
-using System;
 using System.Collections.Generic;
+using Cosmos.Kernel.System.Graphics.Fonts;
 
 namespace Aura.UI.Touch
 {
@@ -11,15 +11,16 @@ namespace Aura.UI.Touch
     public static class TextLines
     {
         /// <summary>
-        /// The lines of a text, each of that many characters at most. A line ends at a space where
-        /// it can, and a word longer than a line is cut. A line break of the text starts a line.
+        /// The lines of a text, each as wide as that width at most in that font. A line ends at a
+        /// space where it can, and a word longer than a line is cut. A line break of the text
+        /// starts a line.
         /// </summary>
-        /// <param name="columns">How many characters a line has room for.</param>
+        /// <param name="width">How many pixels a line has room for.</param>
         /// <param name="maxLines">The most lines wanted: what is past them is left out.</param>
-        public static List<string> Wrap(string text, int columns, int maxLines)
+        public static List<string> Wrap(string text, Font font, int width, int maxLines)
         {
             List<string> lines = [];
-            if (columns < 1)
+            if (width < 1)
             {
                 return lines;
             }
@@ -27,17 +28,29 @@ namespace Aura.UI.Touch
             int start = 0;
             while (lines.Count < maxLines && start < text.Length)
             {
-                int length = Math.Min(columns, text.Length - start);
-                int end = start + length;
-                int lineBreak = text.IndexOf('\n', start, length);
-                if (lineBreak >= 0)
+                // As many characters as the width has room for, one at least.
+                int end = start;
+                int used = 0;
+                while (end < text.Length && text[end] != '\n')
                 {
-                    lines.Add(text.Substring(start, lineBreak - start));
-                    start = lineBreak + 1;
+                    used += font.GetAdvance(text[end]);
+                    if (used > width && end > start)
+                    {
+                        break;
+                    }
+
+                    end++;
+                }
+
+                if (end < text.Length && text[end] == '\n')
+                {
+                    lines.Add(text.Substring(start, end - start));
+                    start = end + 1;
                     continue;
                 }
 
-                if (end < text.Length && text[end] != ' ' && text[end] != '\n')
+                int length = end - start;
+                if (end < text.Length && text[end] != ' ')
                 {
                     // The line ends inside a word: back to its last space, unless it is one long word.
                     int space = text.LastIndexOf(' ', end - 1, length);
