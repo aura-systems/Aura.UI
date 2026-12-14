@@ -23,7 +23,8 @@ namespace Aura.UI.Touch
     /// "check.mark.on" and "rail.vertical.thumb" (TouchList), "check.off.normal",
     /// "check.off.depressed", "check.on.normal" and "check.on.depressed" (Switch),
     /// "check.swatch.mask", "check.swatch.on" and "check.swatch.pressed" (Swatches),
-    /// "window.dialog" (Dialog), "input.normal" and "cursor.caret" (TextField), "window.bar",
+    /// "window.dialog" (Dialog), "input.normal" and "cursor.caret" (TextField, and
+    /// "input.idle" and "input.selection" once one rests on a screen), "window.bar",
     /// "button.key.normal", "button.key.pressed", "button.key.quiet", "button.key.shift",
     /// "button.key.shift.on", "button.key.backspace" and "button.key.enter" (TouchKeyboard). A
     /// component asked for a frame the skin does not have throws when it is created.

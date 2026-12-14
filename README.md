@@ -98,7 +98,7 @@ Which of these ran in a virtual machine is under [Checked](#checked).
 | `TouchList`, `TouchListRow` | a list a finger scrolls and throws: a row has a title and may have a picture, a note and a detail; a tap selects, a finger that stays is a hold, and rows can be marked |
 | `CommandBar`, `Command` | a bar of commands, each a picture over a word |
 | `Dialog`, `DialogLayer` | a question asked over a screen, and the layer that dims the screen under it |
-| `TextField`, `TouchKeyboard` | one line of text, and the keyboard on the screen, which types in it through `KeyboardInput` |
+| `TextField`, `TouchKeyboard` | one line of text, and the keyboard on the screen, which types in it through `KeyboardInput`. A dialog's field edits while the dialog is open; one on a screen edits once tapped, with its text selected as an address bar has it, and says what it is for while it is empty |
 | `TextArea` | a text of many lines a finger scrolls and throws: a tap puts the caret where it lands and starts the editing, and the host shows a `TouchKeyboard` where its screen has room, whose Shift the area turns on at the start of a line. The arrows of a keyboard plugged in move the caret too |
 | `TextLines` | cuts a text into the lines a component is wide enough for, in a font |
 
