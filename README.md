@@ -9,7 +9,6 @@ The UI kit of the Cosmos gen3 systems around [AuraOS](https://github.com/aura-sy
 - [A phone or a watch](#a-phone-or-a-watch)
 - [A desktop](#a-desktop)
 - [Fonts](#fonts)
-- [What changed from Aura's code](#what-changed-from-auras-code)
 - [Known limits](#known-limits), [Checked](#checked), [Credits and licenses](#credits-and-licenses)
 
 ## Which part to use
@@ -227,46 +226,6 @@ Gui.Initialize(screen, new OutlineFont(openSans, 38, 32, 26));   // 38 px glyphs
 - The touch components and the desktop's `Label`, `Button` and `Checkbox` measure their text: `MeasureString` for a text drawn whole, `GetAdvance` for one laid out a character at a time (a text area, a field). The desktop's `TextBox` and `ListBox` lay text out in cells of `Width`, which suits a bitmap font only.
 - `TextDrawing` draws a text in any font on a canvas, the top of its line at the y given, larger by a whole factor too: an outline font at that size, a bitmap font stretched. `Component.DrawString` and `DrawChar` go through it; a host that draws text on a canvas of its own calls it.
 - Cosmos kerns a pair of characters from a font's legacy `kern` table only. `GetAdvance` and a character drawn alone leave kerning out, `MeasureString` counts it as `DrawString` draws it, so a text is measured as it is drawn either way.
-
-## What changed from Aura's code
-
-Aura's components read the kernel's statics. Here they read `Gui`, which the host fills in once:
-
-| Aura | Aura.UI |
-|---|---|
-| `Kernel.font` | `Gui.Font` |
-| `Kernel.ThemeManager` | `Gui.Skin`, a `Skin` |
-| `Kernel.ResourceManager` | `Gui.Icons`, an `IconSet` |
-| `Explorer.WindowManager` | `Gui.Windows` |
-| `Kernel.MouseManager`, the kernel's `MouseManager.X` and `Y` | `Gui.Pointer` |
-| `Input.KeyboardManager.TryGetKey`, `IsShortcut`, `IsShiftHeld` | `KeyboardInput` |
-| `Kernel.ScreenWidth`, `Kernel.ScreenHeight`, `Explorer.Screen` | `Gui.ScreenWidth`, `Gui.ScreenHeight`, `Gui.Screen` |
-| `Kernel.WhiteColor`, `BlackColor`, `Gray`, `DarkGray`, `SelectionColor` | `DesktopColors` |
-| `Taskbar.taskbarHeight`, in `DropDown` | `Gui.BottomInset` |
-| `WindowManager.FocusedApp`, an `Application` | `WindowManager.FocusedOwner`, an `IKeyOwner` |
-| `Kernel.GuiDebug` | `WindowManager.Debug` |
-| windows and taskbar faded by type | `Component.Opacity` |
-| `RightClick`, `RightClickEntry`, `Component.RightClick` | `ContextMenu`, `ContextMenuEntry`, `Component.ContextMenu` |
-| `ControlNode` | `ComponentNode` |
-| `Rectangle`, `State` | `Bounds`, `ComponentState` |
-
-The rest of the differences:
-
-- The pointer is no longer the mouse. `PointerManager.Update(x, y, left, right)` takes a position and buttons from anywhere; `Update()` reads the kernel's mouse. The cursor is drawn by `DrawCursor()`, which the host calls or not.
-- `PointerManager.IsLeftButtonReleased` is new: true for the one update in which the button went up, as `IsLeftButtonPressed` is for the one in which it went down. A tap needs it.
-- `KeyboardInput.Filter` gives the host each key first, for its global shortcuts. Aura's own (Ctrl+Alt+Del, Alt+F4, the Windows key) stayed in Aura. `Enqueue` types a key from code.
-- `new Skin(xml, readBitmap)` takes a skin from wherever the host keeps it; `Skin.LoadDefault()` reads the embedded Suave. Reading the theme's path from Aura's settings stayed in Aura.
-- `IconSet` holds the kit's own icons. The lookup of a package's icons stayed in Aura. A missing icon throws `KeyNotFoundException` instead of stopping the kernel.
-- `WindowManager` has `DrawHostLayers()`, empty, where Aura draws its applications, and `HasDirtyComponents()` for a host that draws a frame only when something changed.
-- `ComponentNode.MarkPlaced`, `ComponentNode.ChangedSincePlaced` and the setters of `Window.MaxWidth` and `MaxHeight` are public: the layout loader that calls them is now in another assembly.
-- `NanoXMLDocument` and `XMLParsingException` are public for the same reason: a host parses its own XML files (a layout, a package's manifest) with the kit's parser.
-- `Aura.UI.Touch` and `Aura.UI.Screens` are new: Aura has none of them. Their files are annotated for nullable reference types.
-- Aura's own components are in `Aura.UI.Desktop`, and what they share with the touch ones in `Aura.UI.Components`. The window manager knows a context menu by an interface, `IPopup`, so neither of the two sets needs the other.
-- `Component.Visible` is the component's own: hiding a parent no longer writes over what its children had, so a child that was hidden stays hidden when the parent is shown again. `Component.IsShown` says whether a component is on the screen, with all that holds it. In Aura, `Visible` is set on every child.
-- A component's buffer is made the first time it is drawn in.
-- `RoundPanel` clears what is outside a round panel's dial, `SoftShapes` draws discs, rings and rounded rectangles with soft edges, and `PointerMark` is the ring that shows where a mouse is on a screen made for a finger.
-- `OutlineFont` and `TextDrawing` are new: Aura draws in a bitmap font only. `Component.DrawString` and `DrawChar` draw through `TextDrawing`, and `Label`, `Button` and `Checkbox` measure their text with `Font.MeasureString` where Aura counts its characters times `Font.Width`. With a bitmap font the two come to the same.
-- One fix: a component's absolute position is computed in its constructor. In Aura a root component created away from (0, 0) and never moved keeps an absolute position of (0, 0), so `IsInside` tests the wrong rectangle. PegasiOS's navigation bar, at the bottom of the screen, did not get its taps until this was fixed. Aura's constructor is the same code.
 
 ## Known limits
 
