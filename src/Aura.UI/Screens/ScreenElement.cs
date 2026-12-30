@@ -98,7 +98,7 @@ namespace Aura.UI.Screens
 
         /// <summary>
         /// What a field holds when it is an address, a time, a date or a length of time: a watch then
-        /// has keys for it under the field, where a phone has its keyboard.
+        /// has keys for it, or has its numbers picked, where a phone has its keyboard.
         /// </summary>
         public virtual FieldKeys Keys
         {

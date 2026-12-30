@@ -61,6 +61,23 @@ namespace Aura.UI.Input
         public bool IsRightButtonDown;
 
         /// <summary>
+        /// What Wheel counts for a notch of a mouse's wheel. A watch's crown has no notch, and turns
+        /// by any part of one.
+        /// </summary>
+        public const int WheelNotch = 120;
+
+        /// <summary>
+        /// How far the wheel turned since the update before, a mouse's or a watch's crown: WheelNotch a
+        /// notch, positive towards the end of what it scrolls.
+        /// </summary>
+        public int Wheel { get; private set; }
+
+        /// <summary>
+        /// True from the update the wheel was pressed, as a button, until the next one only.
+        /// </summary>
+        public bool IsWheelPressed { get; private set; }
+
+        /// <summary>
         /// Focused component (set by click)
         /// </summary>
         public Component FocusedComponent;
@@ -93,8 +110,14 @@ namespace Aura.UI.Input
         private bool _rightButtonPressed;
 
         /// <summary>
+        /// Flag to indicate whether the wheel is currently pressed.
+        /// </summary>
+        private bool _wheelPressed;
+
+        /// <summary>
         /// Takes the kernel's mouse as the pointer and processes its clicks. Call it once per frame,
-        /// or the Update with arguments when the pointer is not the kernel's mouse.
+        /// or the Update with arguments when the pointer is not the kernel's mouse. It leaves the
+        /// kernel's wheel alone, which a host may read itself: the arguments give it.
         /// </summary>
         public void Update()
         {
@@ -109,10 +132,15 @@ namespace Aura.UI.Input
         /// <param name="y">Position in screen coordinates.</param>
         /// <param name="leftButton">Whether the left button is down, or the finger on the screen.</param>
         /// <param name="rightButton">Whether the right button is down.</param>
-        public void Update(int x, int y, bool leftButton, bool rightButton)
+        /// <param name="wheel">How far the wheel turned since the last call, WheelNotch a notch, positive towards the end.</param>
+        /// <param name="wheelButton">Whether the wheel is pressed, as a button.</param>
+        public void Update(int x, int y, bool leftButton, bool rightButton, int wheel = 0, bool wheelButton = false)
         {
             X = x;
             Y = y;
+            Wheel = wheel;
+            IsWheelPressed = wheelButton && !_wheelPressed;
+            _wheelPressed = wheelButton;
 
             IsLeftButtonPressed = false;
             IsLeftButtonReleased = false;

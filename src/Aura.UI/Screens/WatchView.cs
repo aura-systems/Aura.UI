@@ -21,7 +21,10 @@ namespace Aura.UI.Screens
     /// <item>the time is at the top of the column, over the screen's title;</item>
     /// <item>Back is the screen pulled aside, from the panel's left edge to the right;</item>
     /// <item>a tap is a press and a release at the same place, however long the finger stays,
-    /// but on what answers a finger that stays: there it is a hold after half a second.</item>
+    /// but on what answers a finger that stays: there it is a hold after half a second;</item>
+    /// <item>the wheel (<see cref="PointerManager.Wheel"/>), which is the watch's crown, scrolls the
+    /// column. In a dialog that has numbers picked it turns the one outlined, and pressed it goes to
+    /// the next, then on with what the dialog asks.</item>
     /// </list>
     /// What is outside the circle is painted over in each frame. The pointer's mark is drawn on
     /// the screen itself and goes past the circle near the edge: what no frame covers would stay.
@@ -47,6 +50,9 @@ namespace Aura.UI.Screens
         private const int MarkWidth = 4;
         private const int MarkReach = 70;
         private const int MinThumb = 18;
+
+        /// <summary>How far the column scrolls for a notch of the wheel.</summary>
+        private const int NotchDistance = 40;
 
         /// <summary>What nears the top or the bottom of the panel fades over this height, while the column goes on that way.</summary>
         private const int FadeHeight = 52;
@@ -76,8 +82,15 @@ namespace Aura.UI.Screens
         private TouchComponent? _pressed;
         private int _pressedItem = TouchComponent.NoItem;
 
+        /// <summary>The numbers the finger is on, null when it is on something else, and whether it turns one.</summary>
+        private Picker? _picker;
+        private bool _picking;
+
         /// <summary>How far the screen is pulled aside.</summary>
         private int _pull;
+
+        /// <summary>The part of a pixel the wheel turned by and the column has not scrolled yet.</summary>
+        private int _wheelRest;
 
         /// <summary>The screen shown, null before the first one.</summary>
         public ScreenLayout? Screen { get; private set; }
@@ -94,6 +107,7 @@ namespace Aura.UI.Screens
         public void Show(ScreenLayout screen)
         {
             ClearPressed();
+            LiftPicker(Scroller.Now);
             _tracking = false;
             _dragging = false;
             _pulling = false;
@@ -110,8 +124,8 @@ namespace Aura.UI.Screens
         }
 
         /// <summary>
-        /// Reads the finger, whose taps run the app's code, and moves what is shown. Call it once a
-        /// pass while the view is shown.
+        /// Reads the finger and the wheel, whose taps run the app's code, and moves what is shown.
+        /// Call it once a pass while the view is shown.
         /// </summary>
         public override void Update()
         {
@@ -140,6 +154,8 @@ namespace Aura.UI.Screens
             }
 
             _wasDown = down;
+            TakeWheel(screen, pointer, now);
+            screen.OpenDialog?.Field?.Picker?.Pass(now);
             if (!down)
             {
                 int step = _scroller.Glide(now);
@@ -335,6 +351,35 @@ namespace Aura.UI.Screens
             }
         }
 
+        /// <summary>The wheel turned or was pressed: a dialog's numbers take it, and the column scrolls otherwise.</summary>
+        private void TakeWheel(ScreenLayout screen, PointerManager pointer, long now)
+        {
+            if (pointer.Wheel != 0)
+            {
+                if (screen.OpenDialog?.Field?.Picker is Picker picker)
+                {
+                    picker.Turn(pointer.Wheel, now);
+                }
+                else
+                {
+                    _wheelRest += pointer.Wheel * NotchDistance;
+                    int distance = _wheelRest / PointerManager.WheelNotch;
+                    _wheelRest -= distance * PointerManager.WheelNotch;
+                    _scroller.Stop();
+                    if (ScrollBy(screen, distance))
+                    {
+                        // What the finger is on went from under it.
+                        ClearPressed();
+                    }
+                }
+            }
+
+            if (pointer.IsWheelPressed)
+            {
+                screen.OpenDialog?.GoToNext();
+            }
+        }
+
         private void Press(ScreenLayout screen, int x, int y, long now)
         {
             _tracking = _panel.Contains(x, y);
@@ -369,6 +414,11 @@ namespace Aura.UI.Screens
                     _pressedItem = item;
                     component.PressedItem = item;
                     MarkDirty();
+                    if (component is TextField { Picker: Picker picker })
+                    {
+                        _picker = picker;
+                        picker.Press(item, y, now);
+                    }
                 }
 
                 return;
@@ -390,6 +440,8 @@ namespace Aura.UI.Screens
                 else if (Math.Abs(down) > style.DragDistance)
                 {
                     _dragging = true;
+                    _picking = _picker is not null;
+                    _picker?.StartDrag(y, now);
                     _scroller.StartDrag(y, now);
                     ClearPressed();
                 }
@@ -411,6 +463,10 @@ namespace Aura.UI.Screens
                     MarkDirty();
                 }
             }
+            else if (_picking)
+            {
+                _picker?.Drag(y, now);
+            }
             else if (_dragging)
             {
                 ScrollBy(screen, _scroller.Drag(y, now));
@@ -423,11 +479,12 @@ namespace Aura.UI.Screens
             int item = _pressedItem;
             bool tapped = !_dragging && !_pulling && !_held;
             bool left = _pulling && _pull >= BackDistance;
-            if (_dragging)
+            if (_dragging && !_picking)
             {
                 _scroller.Lift(now);
             }
 
+            LiftPicker(now);
             if (_pull != 0)
             {
                 _pull = 0;
@@ -450,6 +507,14 @@ namespace Aura.UI.Screens
             {
                 pressed?.Tap(item);
             }
+        }
+
+        /// <summary>The finger left the numbers it was on, if it was on some.</summary>
+        private void LiftPicker(long now)
+        {
+            _picker?.Lift(_picking, now);
+            _picker = null;
+            _picking = false;
         }
 
         /// <summary>Scrolls the column by that many pixels, as far as it goes.</summary>
