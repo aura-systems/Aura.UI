@@ -122,5 +122,10 @@ namespace Aura.UI.Skin
         /// <summary>Height of the tallest bottom-placed region (0 without)</summary>
         public int BottomBorder;
 
+        /// <summary>Width of a frame that is one picture (0 for a frame the skin left without one)</summary>
+        public int PictureWidth => Regions.Length == 0 || Regions[0].SourceRegion == null ? 0 : Regions[0].SourceRegion.Width;
+
+        /// <summary>Height of a frame that is one picture (0 for a frame the skin left without one)</summary>
+        public int PictureHeight => Regions.Length == 0 || Regions[0].SourceRegion == null ? 0 : Regions[0].SourceRegion.Height;
     }
 }

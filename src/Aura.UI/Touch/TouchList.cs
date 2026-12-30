@@ -4,117 +4,62 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Drawing;
-using Aura.UI.Components;
-using Aura.UI.Skin;
 using Cosmos.Kernel.System.Graphics.Fonts;
 
 namespace Aura.UI.Touch
 {
     /// <summary>
-    /// A list a finger scrolls and picks a row in, drawn like the rows of a card. A row is a title
-    /// with a detail on its right in a dimmer color, and may have a picture on its left and a note
-    /// under its title.
+    /// Rows a finger picks one of: a tap selects the row it lands on, which stays lit, and a finger
+    /// that stays on a row is a hold. While the list is marking, a tap turns the row's mark.
     /// <para>
-    /// A finger that moves along the list drags its rows, and the list goes on a little after the
-    /// finger lifts. A tap selects the row it lands on, which stays lit. A finger that stays on a
-    /// row is a hold. While the list is marking, each row has a box and a tap turns its mark.
+    /// On a phone the rows are in a frame, drawn like those of a card, and scroll in it under the
+    /// finger. In a column they are rows of the column, each a shape of its own, and what a phone
+    /// has on the right of a row is on its second line.
     /// </para>
     /// </summary>
-    public sealed class TouchList : Component
+    public sealed class TouchList : ScrollingComponent
     {
-        /// <summary>The height of a row that is one line: what a list's height is counted in.</summary>
-        public const int RowHeight = CardRow.RowHeight;
-
-        /// <summary>The height of a row when the rows have a note under their title.</summary>
+        /// <summary>On a phone, the height of a row that is one line, and of the rows when one has a note.</summary>
+        private const int RowHeight = 80;
         private const int TallRowHeight = 104;
 
-        private const int Padding = 20;
+        private const int ScreenPadding = 20;
         private const int IconSize = 56;
         private const int MarkSize = 36;
 
-        /// <summary>Space between a row's box, its picture and its text.</summary>
-        private const int Gap = 20;
-
-        /// <summary>Space between a title and the note under it.</summary>
+        /// <summary>On a phone, the space between a row's box, its picture and its text, and between a title and its note.</summary>
+        private const int ScreenGap = 20;
         private const int NoteGap = 4;
 
-        private const int ThumbWidth = 6;
-        private const int ThumbInset = 6;
-        private const int MinThumbHeight = 40;
+        private const int RowGap = 6;
+        private const int Radius = 26;
+        private const int ColumnPadding = 22;
+        private const int IconPadding = 12;
+        private const int IconGap = 14;
+        private const int VerticalPadding = 10;
 
-        private const string Ellipsis = "...";
+        /// <summary>In a column, the height of a row of one line, without a picture and with one.</summary>
+        private const int PlainRowHeight = 64;
+        private const int IconRowHeight = 76;
 
-        /// <summary>How far a finger moves along the list before it drags the rows: under it, it still taps.</summary>
-        private const int DragDistance = 14;
+        /// <summary>The corners of the square an app's letter is on.</summary>
+        private const int TileRadius = 14;
 
-        /// <summary>How long a finger stays on a row before it is a hold.</summary>
-        private const long HoldMilliseconds = 500;
+        /// <summary>In a column, the most lines the text of a list with no row takes.</summary>
+        private const int MaxPlaceholderLines = 6;
 
-        /// <summary>
-        /// How long the finger's speed is read over. A pointer reports where it is less often than
-        /// the host asks: between two reports the finger looks still, and over less than this a
-        /// speed is all or nothing.
-        /// </summary>
-        private const long SpeedWindowMilliseconds = 50;
-
-        /// <summary>The fastest the list goes on once the finger lifted, in pixels a second.</summary>
-        private const int MaxSpeed = 5000;
-
-        /// <summary>The speed under which the list stops, in pixels a second.</summary>
-        private const int StopSpeed = 40;
-
-        /// <summary>How many times its speed the list would lose in a second: it wears off as it goes.</summary>
-        private const int Friction = 2;
-
-        /// <summary>The longest step the list makes in one pass, however long the pass took.</summary>
-        private const long MaxStepMilliseconds = 100;
-
-        private readonly Frame _selection;
-        private readonly Frame _separator;
-        private readonly Frame _markOff;
-        private readonly Frame _markOn;
-        private readonly Frame _thumb;
-        private readonly Frame _corners;
-
-        private readonly List<string> _titles = [];
-        private readonly List<string> _details = [];
-        private readonly List<string> _notes = [];
-        private readonly List<Frame?> _icons = [];
-        private readonly List<bool> _marks = [];
+        private readonly List<ListItem> _items = [];
+        private readonly List<FittedText> _placeholderLines = [];
 
         private string _placeholder = string.Empty;
         private int _rowHeight = RowHeight;
         private bool _hasIcons;
-        private int _selectedIndex = -1;
+        private int _selectedIndex = NoItem;
         private bool _marking;
 
-        /// <summary>How far the rows are scrolled: the pixel of them at the top of the list.</summary>
-        private int _offset;
-
-        /// <summary>The row the finger went down on and still holds, -1 for none.</summary>
-        private int _heldRow = -1;
-
-        /// <summary>True from the press on the list until the finger lifts.</summary>
-        private bool _tracking;
-
-        /// <summary>The finger moved far enough to drag the rows: it taps nothing when it lifts.</summary>
-        private bool _dragging;
-
-        private int _pressY;
-        private int _pressOffset;
-        private long _pressTime;
-
-        /// <summary>Where the finger was, and when, the last time its speed was read.</summary>
-        private int _lastY;
-        private long _lastTime;
-
-        /// <summary>The speed the rows move at on their own, in pixels a second: positive towards the end.</summary>
-        private int _speed;
-
-        /// <summary>The list said it was near its end, for the rows it has now.</summary>
-        private bool _endTold;
+        /// <summary>How many rows the list had when it last said that its end nears.</summary>
+        private int _endTold;
 
         /// <summary>Called after a tap selected another row. Not called when code sets the selection.</summary>
         public Action? Changed { get; set; }
@@ -132,8 +77,8 @@ namespace Aura.UI.Touch
         public Action? Marked { get; set; }
 
         /// <summary>
-        /// Called when the list is within its own height of its last row, once for the rows it
-        /// has: the time to add the rows that follow, for a list that is filled as it is read.
+        /// Called when the last rows near the part that is shown, once for the rows the list has:
+        /// the time to add the rows that follow, for a list that is filled as it is read.
         /// </summary>
         public Action? Ended { get; set; }
 
@@ -143,7 +88,7 @@ namespace Aura.UI.Touch
             get => _selectedIndex;
             set
             {
-                int index = value >= 0 && value < _titles.Count ? value : -1;
+                int index = value >= 0 && value < _items.Count ? value : NoItem;
                 if (index != _selectedIndex)
                 {
                     _selectedIndex = index;
@@ -152,34 +97,21 @@ namespace Aura.UI.Touch
             }
         }
 
-        /// <summary>
-        /// Whether each row has a box a tap marks. A list that starts or stops marking has no
-        /// mark.
-        /// </summary>
+        /// <summary>Whether a tap marks a row. A list that starts or stops marking has no mark.</summary>
         public bool IsMarking
         {
             get => _marking;
             set
             {
-                if (value == _marking)
+                if (value != _marking)
                 {
-                    return;
+                    _marking = value;
+                    MarkAll(false);
                 }
-
-                _marking = value;
-                for (int i = 0; i < _marks.Count; i++)
-                {
-                    _marks[i] = false;
-                }
-
-                MarkDirty();
             }
         }
 
-        /// <summary>
-        /// What the list says in its middle while it has no row, cut into lines as wide as the
-        /// list. A line break starts a line.
-        /// </summary>
+        /// <summary>What the list says while it has no row, on as many lines as it takes.</summary>
         public string Placeholder
         {
             get => _placeholder;
@@ -193,69 +125,50 @@ namespace Aura.UI.Touch
             }
         }
 
-        /// <summary>How far the rows can be scrolled: what of them the list has no room for.</summary>
-        private int MaxOffset => Math.Max(0, (_titles.Count * _rowHeight) - Height);
+        /// <summary>In a column, the row that is to be brought in sight, <see cref="TouchComponent.NoItem"/> for none.</summary>
+        internal int RowToShow { get; set; } = NoItem;
 
-        /// <param name="rows">How many rows of one line the list shows: its height, until it is given another.</param>
-        public TouchList(int x, int y, int width, int rows) : base(x, y, width, rows * RowHeight)
+        protected override int ContentHeight => _items.Count * _rowHeight;
+
+        /// <param name="rows">How many rows of one line the list shows on a phone: its height, until it is given another.</param>
+        public TouchList(int width, int rows) : base(0, 0, width, rows * RowHeight)
         {
-            SetNormalFrame(TouchSkin.GetFrame("list"));
-            _selection = TouchSkin.GetFrame("list.selection");
-            _separator = TouchSkin.GetFrame("list.separator");
-            _markOff = TouchSkin.GetFrame("check.mark.off");
-            _markOn = TouchSkin.GetFrame("check.mark.on");
-            _thumb = TouchSkin.GetFrame("rail.vertical.thumb");
-            _corners = TouchSkin.GetFrame("list.mask");
         }
 
         /// <summary>
-        /// Replaces the rows, and clears the selection and the marks. The rows are taller when one
-        /// of them has a note, and all leave room for a picture when one of them has one. A
-        /// finger that is down on a row keeps holding the row at that place: a list filled again
-        /// on a timer must not lose the tap it interrupts.
+        /// Replaces the rows, and clears the selection and the marks. On a phone the rows are taller
+        /// when one of them has a note, and all leave room for a picture when one has one. A finger
+        /// that is down on a row keeps holding the row at that place: a list filled again on a timer
+        /// must not lose the tap it interrupts.
         /// </summary>
-        public void SetRows(IReadOnlyList<TouchListRow> rows)
+        public void SetRows(IReadOnlyList<ListRow> rows)
         {
-            ClearRows();
-            bool notes = false;
-            bool icons = false;
-            for (int i = 0; i < rows.Count; i++)
-            {
-                TouchListRow row = rows[i];
-                AddRow(row);
-                notes |= row.Note.Length > 0;
-                icons |= row.Icon is not null;
-            }
-
-            RowsChanged(notes ? TallRowHeight : RowHeight, icons);
+            _items.Clear();
+            _rowHeight = RowHeight;
+            _hasIcons = false;
+            _selectedIndex = NoItem;
+            _endTold = 0;
+            Add(rows);
+            KeepWithin(_items.Count);
+            MarkDirty();
         }
 
         /// <summary>
         /// Adds rows after the ones the list has. The selection, the marks and the place the list
         /// is scrolled to stay, and the new rows have no mark.
         /// </summary>
-        public void AddRows(IReadOnlyList<TouchListRow> rows)
+        public void AddRows(IReadOnlyList<ListRow> rows)
         {
-            bool notes = _rowHeight == TallRowHeight;
-            for (int i = 0; i < rows.Count; i++)
-            {
-                TouchListRow row = rows[i];
-                AddRow(row);
-                notes |= row.Note.Length > 0;
-                _hasIcons |= row.Icon is not null;
-            }
-
-            _rowHeight = notes ? TallRowHeight : RowHeight;
-            _endTold = false;
+            Add(rows);
             MarkDirty();
         }
 
         /// <summary>Marks a row or clears its mark, while the list is marking. A row the list does not have is left out.</summary>
         public void SetMark(int index, bool marked)
         {
-            if (_marking && index >= 0 && index < _marks.Count && _marks[index] != marked)
+            if (_marking && index >= 0 && index < _items.Count && _items[index].IsMarked != marked)
             {
-                _marks[index] = marked;
+                _items[index].IsMarked = marked;
                 MarkDirty();
             }
         }
@@ -263,26 +176,19 @@ namespace Aura.UI.Touch
         /// <summary>Marks every row or clears every mark, while the list is marking.</summary>
         public void SetAllMarks(bool marked)
         {
-            if (!_marking)
+            if (_marking)
             {
-                return;
+                MarkAll(marked);
             }
-
-            for (int i = 0; i < _marks.Count; i++)
-            {
-                _marks[i] = marked;
-            }
-
-            MarkDirty();
         }
 
         /// <summary>The rows that are marked, from 0, in order.</summary>
         public List<int> GetMarks()
         {
             List<int> marked = [];
-            for (int i = 0; i < _marks.Count; i++)
+            for (int i = 0; i < _items.Count; i++)
             {
-                if (_marks[i])
+                if (_items[i].IsMarked)
                 {
                     marked.Add(i);
                 }
@@ -291,182 +197,152 @@ namespace Aura.UI.Touch
             return marked;
         }
 
-        /// <summary>Scrolls no further than it takes to show a row whole. A row the list does not have is left out.</summary>
+        /// <summary>Brings a row in sight: in the middle of a column, no further than it takes on a phone. A row the list does not have is left out.</summary>
         public void ShowRow(int index)
         {
-            if (index < 0 || index >= _titles.Count)
+            if (index < 0 || index >= _items.Count)
             {
                 return;
             }
 
-            _speed = 0;
+            if (Style.IsColumn)
+            {
+                RowToShow = index;
+                MarkDirty();
+                return;
+            }
+
             int top = index * _rowHeight;
-            if (top < _offset)
-            {
-                ScrollTo(top);
-            }
-            else if (top + _rowHeight > _offset + Height)
-            {
-                ScrollTo(top + _rowHeight - Height);
-            }
+            JumpTo(Math.Clamp(Offset, top + _rowHeight - Height, top));
         }
 
-        /// <summary>The list was given another height: the rows stay within it.</summary>
-        public override void SetSize(int width, int height)
+        /// <summary>In a column, where the middle of the row to show is from the list's top.</summary>
+        internal int MiddleOfRowToShow()
         {
-            base.SetSize(width, height);
-            ScrollTo(_offset);
+            ListItem item = _items[RowToShow];
+            return item.Top + (item.Height / 2);
         }
 
-        /// <summary>
-        /// Follows the finger: a press and a release on the same row are a tap, as on a button,
-        /// and a finger that moves along the list drags the rows.
-        /// </summary>
-        public override void Update()
+        /// <summary>Says that the end of the list nears, once for the rows it has.</summary>
+        internal void TellEnd()
         {
-            PointerManager pointer = Gui.Pointer;
-            long now = Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency;
-
-            if (pointer.IsLeftPressOn(this))
+            if (Ended is not null && _items.Count > 0 && _items.Count != _endTold)
             {
-                Press(pointer, now);
-            }
-            else if (_tracking && pointer.IsLeftButtonDown)
-            {
-                Track(pointer, now);
-            }
-            else if (_tracking)
-            {
-                Release(pointer, now);
-            }
-            else
-            {
-                Glide(now);
-            }
-
-            if (!_endTold && Ended is not null && _titles.Count > 0 && _offset + Height >= MaxOffset)
-            {
-                _endTold = true;
+                _endTold = _items.Count;
                 Ended();
             }
         }
 
-        public override void Draw()
+        public override void Update()
         {
-            Clear(Color.Transparent);
-            DrawFrame(Frame, 0, 0, Width, Height);
-
-            int count = _titles.Count;
-            if (count == 0)
+            base.Update();
+            if (Offset + Height >= MaxOffset)
             {
-                DrawPlaceholder();
+                TellEnd();
+            }
+        }
+
+        public override void Measure(int width)
+        {
+            if (!Style.IsColumn)
+            {
+                MeasuredHeight = Height;
                 return;
             }
 
-            int first = _offset / _rowHeight;
-            int top = (first * _rowHeight) - _offset;
-            for (int i = first; i < count && top < Height; i++)
+            _placeholderLines.Clear();
+            if (_items.Count == 0)
             {
-                DrawRow(i, top, i < count - 1);
-                top += _rowHeight;
-            }
-
-            int scrollable = MaxOffset;
-            if (scrollable > 0)
-            {
-                // A row cut by the list's edge is drawn square to it: the skin puts the screen's
-                // color back around the card's round corners.
-                DrawFrame(_corners, 0, 0, Width, Height);
-                DrawThumb(scrollable);
-            }
-        }
-
-        private void Press(PointerManager pointer, long now)
-        {
-            // A finger on a list that still moves stops it, and picks nothing.
-            bool moving = _speed != 0;
-            _speed = 0;
-            _tracking = true;
-            _dragging = false;
-            _pressY = pointer.Y;
-            _pressOffset = _offset;
-            _pressTime = now;
-            _lastY = pointer.Y;
-            _lastTime = now;
-            Hold(moving ? -1 : RowAt(pointer.X, pointer.Y));
-        }
-
-        private void Track(PointerManager pointer, long now)
-        {
-            int moved = pointer.Y - _pressY;
-            if (!_dragging && Math.Abs(moved) > DragDistance && MaxOffset > 0)
-            {
-                _dragging = true;
-                _lastY = pointer.Y;
-                _lastTime = now;
-                Hold(-1);
-            }
-
-            if (_dragging)
-            {
-                ScrollTo(_pressOffset - moved);
-
-                // The speed the finger had over the last moments is the one it throws the rows
-                // with: a finger that stops before it lifts throws nothing.
-                long elapsed = now - _lastTime;
-                if (elapsed >= SpeedWindowMilliseconds)
+                foreach (string line in TextLines.Wrap(_placeholder, Style.Small, width - (ColumnPadding * 2), MaxPlaceholderLines))
                 {
-                    _speed = (int)Math.Clamp((_lastY - pointer.Y) * 1000L / elapsed, -MaxSpeed, MaxSpeed);
-                    _lastY = pointer.Y;
-                    _lastTime = now;
+                    _placeholderLines.Add(new FittedText(line, Style.Small));
                 }
 
+                MeasuredHeight = _placeholderLines.Count * Style.Small.Height;
                 return;
             }
 
-            if (_heldRow >= 0 && Held is not null && !_marking && now - _pressTime >= HoldMilliseconds)
+            int y = 0;
+            for (int i = 0; i < _items.Count; i++)
             {
-                // The release that follows is no tap.
-                int row = _heldRow;
-                Hold(-1);
-                SelectedIndex = row;
-                Held();
+                ListItem item = _items[i];
+                item.Top = y;
+                item.Height = item.Note is not null ? Style.Body.Height + Style.Small.Height + (VerticalPadding * 2)
+                    : item.Icon is null && item.Tile is null ? PlainRowHeight
+                    : IconRowHeight;
+                y += item.Height + RowGap;
             }
+
+            MeasuredHeight = y - RowGap;
         }
 
-        private void Release(PointerManager pointer, long now)
+        public override void Paint(Painter painter, int top)
         {
-            _tracking = false;
-            _lastTime = now;
-            if (_dragging)
+            if (Style.IsColumn)
             {
-                _dragging = false;
+                PaintInColumn(painter, top);
                 return;
             }
 
-            int held = _heldRow;
-            Hold(-1);
-
-            // A tap is the release seen on the row. A list hidden while a row was held comes back
-            // with the button already up: that one is not a tap.
-            if (held >= 0 && pointer.IsLeftButtonReleased && RowAt(pointer.X, pointer.Y) == held)
+            painter.DrawFrame(TouchSkin.GetFrame("list"), 0, 0, Width, Height);
+            if (_items.Count == 0)
             {
-                Tap(held);
+                PaintPlaceholder(painter);
+                return;
             }
+
+            int first = Offset / _rowHeight;
+            int y = (first * _rowHeight) - Offset;
+            for (int i = first; i < _items.Count && y < Height; i++)
+            {
+                PaintRowOnScreen(painter, i, y);
+                y += _rowHeight;
+            }
+
+            PaintThumb(painter);
         }
 
-        private void Tap(int row)
+        public override int ItemAt(Painter painter, int top, int x, int y)
         {
+            if (!Style.IsColumn)
+            {
+                int row = (y + Offset) / _rowHeight;
+                return row >= 0 && row < _items.Count ? row : NoItem;
+            }
+
+            for (int i = 0; i < _items.Count; i++)
+            {
+                ListItem item = _items[i];
+                int itemTop = top + item.Top;
+                if (y < itemTop || y >= itemTop + item.Height)
+                {
+                    continue;
+                }
+
+                int half = painter.WidthAt(itemTop, item.Height) / 2;
+                return x >= painter.CenterX - half && x < painter.CenterX + half ? i : NoItem;
+            }
+
+            return NoItem;
+        }
+
+        public override void Tap(int item)
+        {
+            if (item < 0 || item >= _items.Count)
+            {
+                return;
+            }
+
             if (_marking)
             {
-                _marks[row] = !_marks[row];
+                _items[item].IsMarked = !_items[item].IsMarked;
                 MarkDirty();
                 Marked?.Invoke();
                 return;
             }
 
-            bool changed = row != _selectedIndex;
-            SelectedIndex = row;
+            bool changed = item != _selectedIndex;
+            SelectedIndex = item;
             if (changed)
             {
                 Changed?.Invoke();
@@ -475,197 +351,180 @@ namespace Aura.UI.Touch
             Tapped?.Invoke();
         }
 
-        /// <summary>Moves the rows at the speed the finger left them, which wears off.</summary>
-        private void Glide(long now)
+        public override bool CanHold(int item)
         {
-            if (_speed == 0)
-            {
-                return;
-            }
+            return Held is not null && !_marking;
+        }
 
-            // A pass too short to move the rows a pixel leaves its time to the next one.
-            long elapsed = Math.Min(now - _lastTime, MaxStepMilliseconds);
-            int step = (int)(_speed * elapsed / 1000);
-            if (step == 0)
+        public override void Hold(int item)
+        {
+            if (item >= 0 && item < _items.Count && CanHold(item))
             {
-                return;
-            }
-
-            _lastTime = now;
-            ScrollTo(_offset + step);
-            _speed -= (int)(_speed * Friction * elapsed / 1000);
-            if (Math.Abs(_speed) < StopSpeed || _offset == 0 || _offset == MaxOffset)
-            {
-                _speed = 0;
+                SelectedIndex = item;
+                Held?.Invoke();
             }
         }
 
-        private void DrawRow(int index, int top, bool separated)
+        private void Add(IReadOnlyList<ListRow> rows)
         {
-            bool marked = _marking && _marks[index];
-            if (index == _selectedIndex || index == _heldRow || marked)
+            for (int i = 0; i < rows.Count; i++)
             {
-                DrawFrame(_selection, 0, top, Width, _rowHeight);
+                ListItem item = new(rows[i]);
+                _items.Add(item);
+                _hasIcons |= item.Icon is not null;
+                if (item.Note is not null)
+                {
+                    _rowHeight = TallRowHeight;
+                }
+            }
+        }
+
+        private void MarkAll(bool marked)
+        {
+            for (int i = 0; i < _items.Count; i++)
+            {
+                _items[i].IsMarked = marked;
             }
 
-            int left = Padding;
+            MarkDirty();
+        }
+
+        private void PaintRowOnScreen(Painter painter, int index, int top)
+        {
+            ListItem item = _items[index];
+            Font font = Style.Body;
+            bool marked = _marking && item.IsMarked;
+            if (index == _selectedIndex || index == PressedItem || marked)
+            {
+                painter.DrawFrame(TouchSkin.GetFrame("list.selection"), 0, top, Width, _rowHeight);
+            }
+
+            int left = ScreenPadding;
             if (_marking)
             {
-                DrawFrame(marked ? _markOn : _markOff, left, top + ((_rowHeight - MarkSize) / 2), MarkSize, MarkSize);
-                left += MarkSize + Gap;
+                painter.DrawPicture(TouchSkin.GetFrame(marked ? "check.mark.on" : "check.mark.off"), left, top, MarkSize, _rowHeight);
+                left += MarkSize + ScreenGap;
             }
 
             if (_hasIcons)
             {
-                DrawFrame(_icons[index], left, top + ((_rowHeight - IconSize) / 2), IconSize, IconSize);
-                left += IconSize + Gap;
+                if (item.Icon is not null)
+                {
+                    painter.DrawPicture(item.Icon, left, top, IconSize, _rowHeight);
+                }
+
+                left += IconSize + ScreenGap;
             }
 
-            int fontHeight = Gui.Font.Height;
-            string detail = _details[index];
-            int right = Width - Padding;
-            if (detail.Length > 0)
+            int right = Width - ScreenPadding;
+            int middle = top + ((_rowHeight - font.Height) / 2);
+            if (item.Detail is not null)
             {
-                right -= Gui.Font.MeasureString(detail);
-                DrawString(detail, Gui.Font, TouchSkin.DimTextColor, right, top + ((_rowHeight - fontHeight) / 2));
+                right -= item.Detail.FullWidth;
+                painter.DrawText(item.Detail.Text, font, TouchSkin.DimTextColor, right, middle);
             }
 
-            string note = _notes[index];
-            if (note.Length > 0)
+            int room = right - left;
+            if (item.Note is not null)
             {
-                int titleY = top + ((_rowHeight - (fontHeight * 2) - NoteGap) / 2);
-                DrawFitted(_titles[index], TouchSkin.TextColor, left, titleY, right - left);
-                DrawFitted(note, TouchSkin.DimTextColor, left, titleY + fontHeight + NoteGap, right - left);
+                int titleTop = top + ((_rowHeight - (font.Height * 2) - NoteGap) / 2);
+                painter.DrawText(item.Title.For(room), font, TouchSkin.TextColor, left, titleTop);
+                painter.DrawText(item.Note.For(room), Style.Small, TouchSkin.DimTextColor, left, titleTop + font.Height + NoteGap);
             }
             else
             {
-                DrawFitted(_titles[index], TouchSkin.TextColor, left, top + ((_rowHeight - fontHeight) / 2), right - left);
+                painter.DrawText(item.Title.For(room), font, TouchSkin.TextColor, left, middle);
             }
 
-            if (separated)
+            if (index < _items.Count - 1)
             {
                 // The skin places the line at the bottom of the rectangle and stretches it across.
-                DrawFrame(_separator, Padding, top, Width - (Padding * 2), _rowHeight);
+                painter.DrawFrame(TouchSkin.GetFrame("list.separator"), ScreenPadding, top, Width - (ScreenPadding * 2), _rowHeight);
             }
         }
 
-        /// <summary>
-        /// Draws a text in a width: whole when it fits, and when it does not, as much of it as
-        /// leaves room for three dots after it.
-        /// </summary>
-        private void DrawFitted(string text, Color color, int x, int y, int width)
+        private void PaintPlaceholder(Painter painter)
         {
-            Font font = Gui.Font;
-            if (font.MeasureString(text) <= width)
+            Font font = Style.Body;
+            List<string> lines = TextLines.Wrap(_placeholder, font, Width - (ScreenPadding * 2), Math.Max(1, Height / font.Height));
+            int top = (Height - (lines.Count * font.Height)) / 2;
+            for (int i = 0; i < lines.Count; i++)
             {
-                DrawString(text, font, color, x, y);
-                return;
+                painter.DrawText(lines[i], font, TouchSkin.DimTextColor, (Width - font.MeasureString(lines[i])) / 2, top + (i * font.Height));
+            }
+        }
+
+        private void PaintInColumn(Painter painter, int top)
+        {
+            for (int i = 0; i < _placeholderLines.Count; i++)
+            {
+                int y = top + (i * Style.Small.Height);
+                FittedText line = _placeholderLines[i];
+                int room = painter.WidthAt(y, Style.Small.Height) - (ColumnPadding * 2);
+                painter.DrawText(line.For(room), Style.Small, TouchSkin.DimTextColor, painter.CenterX - (line.WidthFor(room) / 2), y);
             }
 
-            // Drawn a character at a time, where their advances put them.
-            int room = width - font.MeasureString(Ellipsis);
-            int argb = color.ToArgb();
-            int used = 0;
-            for (int i = 0; i < text.Length; i++)
+            for (int i = 0; i < _items.Count; i++)
             {
-                int advance = font.GetAdvance(text[i]);
-                if (used + advance > room)
+                int y = top + _items[i].Top;
+                if (y >= painter.Height)
                 {
                     break;
                 }
 
-                DrawChar(text[i], font, argb, x + used, y);
-                used += advance;
+                if (y + _items[i].Height > 0)
+                {
+                    PaintRowInColumn(painter, i, y);
+                }
             }
-
-            DrawString(Ellipsis, font, color, x + used, y);
         }
 
-        private void DrawPlaceholder()
+        private void PaintRowInColumn(Painter painter, int index, int y)
         {
-            int fontHeight = Gui.Font.Height;
-            List<string> lines = TextLines.Wrap(_placeholder, Gui.Font, Width - (Padding * 2), Math.Max(1, Height / fontHeight));
-            int top = (Height - (lines.Count * fontHeight)) / 2;
-            for (int i = 0; i < lines.Count; i++)
+            ListItem item = _items[index];
+            TouchPalette palette = TouchSkin.Palette;
+            int width = painter.WidthAt(y, item.Height);
+            int x = painter.CenterX - (width / 2);
+            bool selected = index == _selectedIndex && !_marking;
+            Color fill = PressedItem == index ? palette.SurfacePressed : selected ? TouchSkin.Accent.Color : palette.Surface;
+            painter.FillRounded(x, y, width, item.Height, Radius, fill);
+
+            int left = x + ColumnPadding;
+            int right = x + width - ColumnPadding;
+            if (item.Icon is not null)
             {
-                string line = lines[i];
-                DrawString(line, Gui.Font, TouchSkin.DimTextColor, (Width - Gui.Font.MeasureString(line)) / 2, top + (i * fontHeight));
+                painter.DrawPicture(item.Icon, x + IconPadding, y, item.Icon.PictureWidth, item.Height);
+                left = x + IconPadding + item.Icon.PictureWidth + IconGap;
             }
-        }
-
-        /// <summary>The thumb on the right of a list that has more rows than room: where the list is among them.</summary>
-        /// <param name="scrollable">How far the rows can be scrolled, more than 0.</param>
-        private void DrawThumb(int scrollable)
-        {
-            int rail = Height - (ThumbInset * 2);
-            int height = Math.Max(MinThumbHeight, (int)((long)rail * Height / (Height + scrollable)));
-            int top = ThumbInset + (int)((long)(rail - height) * _offset / scrollable);
-            DrawFrame(_thumb, Width - ThumbInset - ThumbWidth, top, ThumbWidth, height);
-        }
-
-        private void ClearRows()
-        {
-            _titles.Clear();
-            _details.Clear();
-            _notes.Clear();
-            _icons.Clear();
-            _marks.Clear();
-        }
-
-        private void AddRow(TouchListRow row)
-        {
-            _titles.Add(row.Title);
-            _details.Add(row.Detail);
-            _notes.Add(row.Note);
-            _icons.Add(row.Icon);
-            _marks.Add(false);
-        }
-
-        /// <summary>The rows were replaced: nothing is selected, and the list stays within them.</summary>
-        private void RowsChanged(int rowHeight, bool hasIcons)
-        {
-            _rowHeight = rowHeight;
-            _hasIcons = hasIcons;
-            _endTold = false;
-            _selectedIndex = -1;
-            if (_heldRow >= _titles.Count)
+            else if (item.Tile is Color tile)
             {
-                _heldRow = -1;
+                PaintTile(painter, item.Title.Text, tile, x + IconPadding, y + ((item.Height - IconSize) / 2));
+                left = x + IconPadding + IconSize + IconGap;
             }
 
-            _offset = Math.Min(_offset, MaxOffset);
-            MarkDirty();
+            if (_marking)
+            {
+                Aura.UI.Skin.Frame mark = TouchSkin.GetFrame(item.IsMarked ? "check.mark.on" : "check.mark.off");
+                painter.DrawPicture(mark, right - mark.PictureWidth, y, mark.PictureWidth, item.Height);
+                right -= mark.PictureWidth + IconGap;
+            }
+
+            int room = right - left;
+            if (item.Note is null)
+            {
+                painter.DrawText(item.Title.For(room), Style.Body, TouchSkin.TextColor, left, y + ((item.Height - Style.Body.Height) / 2));
+                return;
+            }
+
+            painter.DrawText(item.Title.For(room), Style.Body, TouchSkin.TextColor, left, y + VerticalPadding);
+            painter.DrawText(item.Note.For(room), Style.Small, selected ? TouchSkin.TextColor : TouchSkin.DimTextColor, left, y + VerticalPadding + Style.Body.Height);
         }
 
-        private void Hold(int row)
+        private static void PaintTile(Painter painter, string name, Color color, int x, int y)
         {
-            if (row != _heldRow)
-            {
-                _heldRow = row;
-                MarkDirty();
-            }
-        }
-
-        private void ScrollTo(int offset)
-        {
-            int clamped = Math.Clamp(offset, 0, MaxOffset);
-            if (clamped != _offset)
-            {
-                _offset = clamped;
-                MarkDirty();
-            }
-        }
-
-        /// <summary>The row under a point of the panel, -1 when the point is off the list or under its last row.</summary>
-        private int RowAt(int panelX, int panelY)
-        {
-            if (!IsInside(panelX, panelY))
-            {
-                return -1;
-            }
-
-            int row = (panelY - AbsoluteY + _offset) / _rowHeight;
-            return row >= 0 && row < _titles.Count ? row : -1;
+            painter.FillRounded(x, y, IconSize, IconSize, TileRadius, color);
+            string letter = name.Length == 0 ? string.Empty : name.Substring(0, 1);
+            painter.DrawText(letter, Style.Body, TouchSkin.TextColor, x + ((IconSize - Style.Body.MeasureString(letter)) / 2), y + ((IconSize - Style.Body.Height) / 2));
         }
     }
 }

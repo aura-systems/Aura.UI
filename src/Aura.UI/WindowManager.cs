@@ -88,7 +88,7 @@ namespace Aura.UI
             {
                 Component component = Component.Components[i];
 
-                if (component.Visible && (component.IsDirty() || component.ForceDirty))
+                if ((component.IsDirty() || component.ForceDirty) && component.IsShown)
                 {
                     return true;
                 }
@@ -166,7 +166,7 @@ namespace Aura.UI
                 {
                     Component child = component.Children[j];
 
-                    if (child.Visible)
+                    if (child.IsShown)
                     {
                         if (child.IsDirty() || child.ForceDirty)
                         {

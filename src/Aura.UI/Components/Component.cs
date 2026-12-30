@@ -89,22 +89,26 @@ namespace Aura.UI.Components
             }
         }
 
-        public bool Visible
+        /// <summary>
+        /// Whether the component is one its parent shows. It is the component's own: showing or
+        /// hiding a component leaves the ones on it as they are (<see cref="IsShown"/>).
+        /// </summary>
+        public bool Visible { get; set; } = true;
+
+        /// <summary>Whether the component is on the screen: it is visible, and so is all that holds it.</summary>
+        public bool IsShown
         {
             get
             {
-                return _visible;
-            }
-            set
-            {
-                if (_visible != value)
+                for (Component component = this; component != null; component = component.IsRoot ? null : component.Parent)
                 {
-                    _visible = value;
-                    foreach (Component component in Children)
+                    if (!component.Visible)
                     {
-                        component.Visible = value;
+                        return false;
                     }
                 }
+
+                return true;
             }
         }
 
@@ -131,10 +135,12 @@ namespace Aura.UI.Components
         public byte Opacity { get; set; } = 0xFF;
 
         private Rectangle _rectangle;
+
+        /// <summary>What the component draws in, made the first time it is asked for: one that something else paints has none.</summary>
         private Canvas _buffer;
+
         private Canvas _cacheBuffer;
         private bool _dirty;
-        private bool _visible = true;
 
         private Frame _normalFrame;
         private Frame _highlightedFrame;
@@ -143,12 +149,12 @@ namespace Aura.UI.Components
         private int _absoluteX;
         private int _absoluteY;
 
+        private Canvas Buffer => _buffer ??= NewBuffer(Width, Height);
+
         public Component(int x, int y, int width, int height)
         {
             _rectangle = new Rectangle(y, x, y + height, x + width);
-            _buffer = NewBuffer(width, height);
             _dirty = true;
-            Visible = true;
             ForceDirty = false;
             IsRoot = true;
             Children = new List<Component>();
@@ -219,16 +225,7 @@ namespace Aura.UI.Components
         /// </summary>
         protected void DrawFrame(Frame frame, int x, int y, int width, int height)
         {
-            if (frame == null)
-            {
-                return;
-            }
-
-            foreach (Frame.Region region in frame.Regions)
-            {
-                Rectangle destination = CalculateDestinationRect(frame, region, width, height);
-                DrawRegion(region, new Rectangle(destination.Top + y, destination.Left + x, destination.Bottom + y, destination.Right + x));
-            }
+            FrameDrawing.Draw(Buffer, frame, x, y, width, height);
         }
 
         public virtual void Draw(Component component)
@@ -239,34 +236,15 @@ namespace Aura.UI.Components
             // translucent pixel (a logo's shadow, a skin's rounded corner) blended onto itself gets
             // darker on every redraw.
             component.RestoreBackground(X, Y, Width, Height);
-            component._buffer.DrawCanvas(_buffer, X, Y);
+            component.Buffer.DrawCanvas(Buffer, X, Y);
         }
 
         public void DrawInParent()
         {
             if (!IsRoot)
             {
-                Parent._buffer.DrawCanvas(_buffer, X, Y);
+                Parent.Buffer.DrawCanvas(Buffer, X, Y);
             }
-        }
-
-        /// <summary>
-        /// Draws a skin region stretched over its place in the frame, blending (nine-slice drawing).
-        /// </summary>
-        private void DrawRegion(Frame.Region region, Rectangle destination)
-        {
-            Rectangle source = region.SourceRegion;
-
-            // A null dereference is a fatal #PF in gen3: skip a region the theme left incomplete.
-            // A component smaller than its borders leaves a stretched region no room.
-            if (region.Texture == null || source == null || destination.Width <= 0 || destination.Height <= 0)
-            {
-                return;
-            }
-
-            _buffer.DrawImage(region.Texture,
-                new global::System.Drawing.Rectangle(destination.Left, destination.Top, destination.Width, destination.Height),
-                new global::System.Drawing.Rectangle(source.Left, source.Top, source.Width, source.Height));
         }
 
         /// <summary>
@@ -275,48 +253,6 @@ namespace Aura.UI.Components
         private static Canvas NewBuffer(int width, int height)
         {
             return new Canvas(Math.Max(0, width), Math.Max(0, height));
-        }
-
-        private static Rectangle CalculateDestinationRect(Frame frame, Frame.Region region, int frameWidth, int frameHeight)
-        {
-            int x = 0, y = 0, width = region.SourceRegion.Width, height = region.SourceRegion.Height;
-
-            switch (region.HorizontalPlacement)
-            {
-                case "left":
-                    x = 0;
-                    break;
-                case "right":
-                    x = frameWidth - width;
-                    break;
-                case "center":
-                    x = (frameWidth - width) / 2;
-                    break;
-                case "stretch":
-                    // Between the left and right regions, which keep their own pixels.
-                    x = frame.LeftBorder;
-                    width = frameWidth - frame.LeftBorder - frame.RightBorder;
-                    break;
-            }
-
-            switch (region.VerticalPlacement)
-            {
-                case "top":
-                    y = 0;
-                    break;
-                case "bottom":
-                    y = frameHeight - height;
-                    break;
-                case "center":
-                    y = (frameHeight - height) / 2;
-                    break;
-                case "stretch":
-                    y = frame.TopBorder;
-                    height = frameHeight - frame.TopBorder - frame.BottomBorder;
-                    break;
-            }
-
-            return new Rectangle(y, x, y + height, x + width);
         }
 
         /// <summary>
@@ -332,14 +268,14 @@ namespace Aura.UI.Components
             }
 
             // An exact copy, transparent pixels included (DrawCanvas would blend them over the old cache).
-            _cacheBuffer.DrawArray(_buffer.GetBuffer(), 0, 0, Width, Height);
+            _cacheBuffer.DrawArray(Buffer.GetBuffer(), 0, 0, Width, Height);
         }
 
         public void DrawCacheBuffer()
         {
             if (_cacheBuffer != null)
             {
-                _buffer.DrawArray(_cacheBuffer.GetBuffer(), 0, 0, Width, Height);
+                Buffer.DrawArray(_cacheBuffer.GetBuffer(), 0, 0, Width, Height);
             }
         }
 
@@ -365,7 +301,7 @@ namespace Aura.UI.Components
             }
 
             int[] cache = _cacheBuffer.GetBuffer();
-            int[] buffer = _buffer.GetBuffer();
+            int[] buffer = Buffer.GetBuffer();
 
             for (int row = top; row < bottom; row++)
             {
@@ -467,7 +403,7 @@ namespace Aura.UI.Components
             int deltaWidth = width - Width;
 
             _rectangle = new Rectangle(Y, X, Y + height, X + width);
-            _buffer = NewBuffer(width, height);
+            _buffer = null;
             _cacheBuffer = null;
 
             OnResized(deltaWidth);
@@ -495,7 +431,6 @@ namespace Aura.UI.Components
             _cacheBuffer = null;
 
             _rectangle = new Rectangle(Y, X, Y + height, X + width);
-            _buffer = NewBuffer(width, height);
 
             ComputeAbsoluteCoordinates();
             MarkDirty();
@@ -557,7 +492,7 @@ namespace Aura.UI.Components
         /// </summary>
         public Canvas GetBuffer()
         {
-            return _buffer;
+            return Buffer;
         }
 
         public void ComputeAbsoluteCoordinates()
@@ -619,12 +554,12 @@ namespace Aura.UI.Components
 
         public void Clear(Color color)
         {
-            _buffer.Clear(color);
+            Buffer.Clear(color);
         }
 
         public void Clear()
         {
-            _buffer.Clear(Color.LightGray);
+            Buffer.Clear(Color.LightGray);
         }
 
         public void DrawString(string str, Color color, int x, int y)
@@ -636,7 +571,7 @@ namespace Aura.UI.Components
         {
             if (str != null && font != null)
             {
-                TextDrawing.DrawString(_buffer, str, font, color, x, y);
+                TextDrawing.DrawString(Buffer, str, font, color, x, y);
             }
         }
 
@@ -644,7 +579,7 @@ namespace Aura.UI.Components
         {
             if (font != null)
             {
-                TextDrawing.DrawChar(_buffer, c, font, Color.FromArgb(color), x, y);
+                TextDrawing.DrawChar(Buffer, c, font, Color.FromArgb(color), x, y);
             }
         }
 
@@ -655,25 +590,25 @@ namespace Aura.UI.Components
 
         public void DrawFilledRectangle(Color color, int xStart, int yStart, int width, int height)
         {
-            _buffer.DrawFilledRectangle(color, xStart, yStart, width, height);
+            Buffer.DrawFilledRectangle(color, xStart, yStart, width, height);
         }
 
         public void DrawLine(Color color, int xStart, int yStart, int xEnd, int yEnd)
         {
-            _buffer.DrawLine(color, xStart, yStart, xEnd, yEnd);
+            Buffer.DrawLine(color, xStart, yStart, xEnd, yEnd);
         }
 
         public void DrawImage(Image image, int x, int y)
         {
             if (image != null)
             {
-                _buffer.DrawImage(image, x, y);
+                Buffer.DrawImage(image, x, y);
             }
         }
 
         public void DrawFilledCircle(Color color, int x, int y, int radius)
         {
-            _buffer.DrawFilledCircle(color, x, y, radius);
+            Buffer.DrawFilledCircle(color, x, y, radius);
         }
 
         public void DrawGradient(Color color1, Color color2, int x, int y, int width, int height)
@@ -688,7 +623,7 @@ namespace Aura.UI.Components
                 byte g = (byte)((color2.G - color1.G) * ratio + color1.G);
                 byte b = (byte)((color2.B - color1.B) * ratio + color1.B);
 
-                _buffer.DrawFilledRectangle(Color.FromArgb(0xff, r, g, b), x + i, y, 1, height);
+                Buffer.DrawFilledRectangle(Color.FromArgb(0xff, r, g, b), x + i, y, 1, height);
             }
         }
 

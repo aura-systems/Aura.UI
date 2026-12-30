@@ -76,11 +76,8 @@ namespace Aura.UI.Touch
             Arrange();
         }
 
-        /// <summary>
-        /// Shows the dialog that is open and nothing else of the layer. A component that is shown
-        /// or hidden shows or hides all it holds: the screen calls this again when it comes back.
-        /// </summary>
-        public void Arrange()
+        /// <summary>Shows the dialog that is open and nothing else of the layer.</summary>
+        private void Arrange()
         {
             Dialog? open = Open;
             Visible = open is not null;

@@ -2,27 +2,28 @@
 
 #nullable enable
 
-using System.Drawing;
-using Aura.UI.Skin;
+using System;
+using System.Collections.Generic;
 
 namespace Aura.UI.Touch
 {
     /// <summary>
-    /// A row of a card: a title on the left and, on the right, a value in a dimmer color. A row
-    /// with a Click lights up under the finger and shows an arrow; a row without one only shows.
-    /// Rows are stacked on a Card, each drawing the line that separates it from the next.
+    /// A row of a <see cref="Card"/>: a title, and a value or a switch. A row with a Click lights
+    /// up under the finger, and shows an arrow when it has no switch; one without only tells. A row
+    /// can have a value, a switch and a Click: a tap on the switch turns it, and one on the rest of
+    /// the row calls Click.
     /// </summary>
-    public sealed class CardRow : TouchButton
+    public sealed class CardRow
     {
-        public const int RowHeight = 80;
-
-        private const int Padding = 20;
-
-        private readonly Frame _arrow;
-        private readonly Frame _separator;
         private string _value;
 
-        /// <summary>The text on the right of the row.</summary>
+        /// <summary>Tells the card that holds the row that it changed.</summary>
+        internal Action? Repaint { get; set; }
+
+        /// <summary>What the row is about.</summary>
+        public string Title { get; }
+
+        /// <summary>What the row says of it.</summary>
         public string Value
         {
             get => _value;
@@ -31,57 +32,41 @@ namespace Aura.UI.Touch
                 if (value != _value)
                 {
                     _value = value;
-                    MarkDirty();
+                    FittedValue.Text = value;
+                    Repaint?.Invoke();
                 }
             }
         }
 
-        /// <summary>False for the last row of a card, which has no row under it to be separated from.</summary>
-        public bool ShowSeparator { get; set; } = true;
+        /// <summary>The row's switch, null for a row that has none.</summary>
+        public Switch? Switch { get; }
 
-        public CardRow(string title, string value, int x, int y, int width)
-            : base(title, x, y, width, RowHeight, null, "list.selection")
+        /// <summary>Called on a tap on the row, null for a row that only tells.</summary>
+        public Action? Click { get; }
+
+        /// <summary>Whether the row has a switch, and a Click of its own.</summary>
+        internal bool HasBoth => Switch is not null && Click is not null;
+
+        internal FittedText FittedTitle { get; }
+
+        internal FittedText FittedValue { get; }
+
+        /// <summary>In a column, the lines of the value, or of the title of a row that has a switch alone.</summary>
+        internal List<FittedText> Lines { get; } = [];
+
+        /// <summary>Where the row's top is in its card, and its height, which the card sets when it is measured.</summary>
+        internal int Top { get; set; }
+
+        internal int Height { get; set; }
+
+        public CardRow(string title, string value, Switch? control = null, Action? click = null)
         {
+            Title = title;
             _value = value;
-            _arrow = TouchSkin.GetFrame("list.arrow");
-            _separator = TouchSkin.GetFrame("list.separator");
-        }
-
-        public override void Update()
-        {
-            // A row nobody listens to does not answer the finger.
-            if (Click is not null)
-            {
-                base.Update();
-            }
-        }
-
-        public override void Draw()
-        {
-            Clear(Color.Transparent);
-
-            // Nothing at rest, the skin's selection under the finger.
-            DrawFrame(Frame, 0, 0, Width, Height);
-
-            int textY = (Height - Gui.Font.Height) / 2;
-            DrawString(Text, Gui.Font, TouchSkin.TextColor, Padding, textY);
-
-            int right = Width - Padding;
-            if (Click is not null)
-            {
-                // The skin places the arrow at the right of the rectangle it is given, at its own
-                // size: the frame's right border is the arrow's width.
-                DrawFrame(_arrow, 0, 0, right, Height);
-                right -= _arrow.RightBorder + Padding;
-            }
-
-            DrawString(_value, Gui.Font, TouchSkin.DimTextColor, right - Gui.Font.MeasureString(_value), textY);
-
-            if (ShowSeparator)
-            {
-                // The skin places the line at the bottom of the rectangle and stretches it across.
-                DrawFrame(_separator, Padding, 0, Width - (Padding * 2), Height);
-            }
+            Switch = control;
+            Click = click;
+            FittedTitle = new FittedText(title, TouchSkin.Style.Small);
+            FittedValue = new FittedText(value, TouchSkin.Style.Body);
         }
     }
 }

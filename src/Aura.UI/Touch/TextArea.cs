@@ -4,10 +4,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.Drawing;
-using Aura.UI.Components;
-using Aura.UI.Skin;
 using Cosmos.Kernel.System.Graphics.Fonts;
 using Cosmos.Kernel.System.Input;
 
@@ -28,8 +24,12 @@ namespace Aura.UI.Touch
     /// Every key that changes the text is followed by <see cref="Changed"/>, once a pass. Code
     /// that sets <see cref="Text"/> raises nothing.
     /// </para>
+    /// <para>
+    /// In a column, which has no keyboard, the text is read and not changed, and scrolls with the
+    /// rest.
+    /// </para>
     /// </summary>
-    public sealed class TextArea : Component
+    public sealed class TextArea : ScrollingComponent
     {
         /// <summary>The most characters an area holds.</summary>
         public const int MaxLength = 65536;
@@ -44,21 +44,12 @@ namespace Aura.UI.Touch
         /// <summary>How many spaces the Tab key types.</summary>
         private const int TabSpaces = 4;
 
-        private const int ThumbWidth = 6;
-        private const int ThumbInset = 6;
-        private const int MinThumbHeight = 40;
+        /// <summary>In a column, the most lines that are shown, and the widest one is: it sits away from the round edge.</summary>
+        private const int MaxColumnLines = 2000;
+        private const int MaxColumnWidth = 312;
 
-        // A finger drags and throws the lines as it does a list's rows (TouchList).
-        private const int DragDistance = 14;
-        private const long SpeedWindowMilliseconds = 50;
-        private const int MaxSpeed = 5000;
-        private const int StopSpeed = 40;
-        private const int Friction = 2;
-        private const long MaxStepMilliseconds = 100;
-
-        private readonly Frame _caret;
-        private readonly Frame _thumb;
-        private readonly Frame _corners;
+        private const string WindowsBreak = "\r\n";
+        private const string LineBreak = "\n";
 
         /// <summary>Where each line starts in the text, and where it ends: a line break ends a line and is in none.</summary>
         private readonly List<int> _starts = [];
@@ -68,28 +59,18 @@ namespace Aura.UI.Touch
         private int _caretIndex;
         private bool _editing;
 
-        /// <summary>How far the lines are scrolled: the pixel of them at the top of the area.</summary>
-        private int _offset;
-
         /// <summary>A key changed the text in this pass: <see cref="Changed"/> follows.</summary>
         private bool _changed;
 
         /// <summary>How far from the left of the lines Up and Down keep the caret, -1 until one of them is typed.</summary>
         private int _goalX = -1;
 
-        /// <summary>True from a press on the lines until the finger lifts.</summary>
-        private bool _tracking;
+        /// <summary>In a column, the lines as they are shown, and the width they were cut for: 0 once the text changed.</summary>
+        private readonly List<FittedText> _columnLines = [];
+        private int _columnWidth;
 
-        /// <summary>The finger moved far enough to drag the lines: it puts no caret when it lifts.</summary>
-        private bool _dragging;
-
-        private int _pressY;
-        private int _pressOffset;
-        private int _lastY;
-        private long _lastTime;
-
-        /// <summary>The speed the lines move at on their own, in pixels a second: positive towards the end.</summary>
-        private int _speed;
+        /// <summary>The text came from a file whose lines end with a carriage return and a line feed.</summary>
+        private bool _windowsBreaks;
 
         /// <summary>Called after keys changed the text, once a pass. Not called when code sets the text.</summary>
         public Action? Changed { get; set; }
@@ -111,12 +92,29 @@ namespace Aura.UI.Touch
             set
             {
                 _text = value.Length > MaxLength ? value.Substring(0, MaxLength) : value;
+                _windowsBreaks = false;
                 _caretIndex = 0;
                 _goalX = -1;
-                _offset = 0;
-                _speed = 0;
+                _columnWidth = 0;
                 Wrap();
+                JumpTo(0);
                 MarkDirty();
+            }
+        }
+
+        /// <summary>
+        /// The text as a file holds it. The area has a line feed at the end of a line, and a file
+        /// written on Windows has a carriage return before it: a text given here is given back with
+        /// the ends its lines had.
+        /// </summary>
+        public string FileText
+        {
+            get => _windowsBreaks ? _text.Replace(LineBreak, WindowsBreak) : _text;
+            set
+            {
+                bool windowsBreaks = value.Contains(WindowsBreak);
+                Text = windowsBreaks ? value.Replace(WindowsBreak, LineBreak) : value;
+                _windowsBreaks = windowsBreaks;
             }
         }
 
@@ -138,8 +136,7 @@ namespace Aura.UI.Touch
                 }
 
                 _editing = value;
-                _speed = 0;
-
+                JumpTo(Offset);
                 ShiftAtLineStart();
                 ShowCaret();
                 MarkDirty();
@@ -150,17 +147,12 @@ namespace Aura.UI.Touch
         /// <param name="height">The area's height, until it is given another.</param>
         public TextArea(int x, int y, int width, int height) : base(x, y, width, height)
         {
-            SetNormalFrame(TouchSkin.GetFrame("list"));
-            _caret = TouchSkin.GetFrame("cursor.caret");
-            _thumb = TouchSkin.GetFrame("rail.vertical.thumb");
-            _corners = TouchSkin.GetFrame("list.mask");
             Wrap();
         }
 
-        private static int LineHeight => Gui.Font.Height + LineGap;
+        private static int LineHeight => Style.Body.Height + LineGap;
 
-        /// <summary>How far the lines can be scrolled: what of them the area has no room for.</summary>
-        private int MaxOffset => Math.Max(0, (Padding * 2) + (_starts.Count * LineHeight) - Height);
+        protected override int ContentHeight => (Padding * 2) + (_starts.Count * LineHeight);
 
         /// <summary>
         /// The area was given another size, as the host's keyboard comes and goes: the lines stay
@@ -175,7 +167,7 @@ namespace Aura.UI.Touch
                 Wrap();
             }
 
-            ScrollTo(_offset);
+            JumpTo(Offset);
             ShowCaret();
         }
 
@@ -191,25 +183,7 @@ namespace Aura.UI.Touch
                 TakeKeys();
             }
 
-            PointerManager pointer = Gui.Pointer;
-            long now = Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency;
-            if (pointer.IsLeftPressOn(this))
-            {
-                Press(pointer, now);
-            }
-            else if (_tracking && pointer.IsLeftButtonDown)
-            {
-                Track(pointer, now);
-            }
-            else if (_tracking)
-            {
-                Release(pointer, now);
-            }
-            else
-            {
-                Glide(now);
-            }
-
+            base.Update();
             if (_changed)
             {
                 _changed = false;
@@ -217,23 +191,48 @@ namespace Aura.UI.Touch
             }
         }
 
-        public override void Draw()
+        public override void Measure(int width)
         {
-            Clear(Color.Transparent);
-            int textHeight = Height;
-            DrawFrame(Frame, 0, 0, Width, textHeight);
+            if (!Style.IsColumn)
+            {
+                MeasuredHeight = Height;
+                return;
+            }
+
+            int lineWidth = Math.Min(width, MaxColumnWidth);
+            if (lineWidth != _columnWidth)
+            {
+                _columnWidth = lineWidth;
+                _columnLines.Clear();
+                foreach (string line in TextLines.Wrap(_text.Length == 0 ? Style.NoTextNote : _text, Style.Small, lineWidth, MaxColumnLines))
+                {
+                    _columnLines.Add(new FittedText(line, Style.Small));
+                }
+            }
+
+            MeasuredHeight = _columnLines.Count * Style.Small.Height;
+        }
+
+        public override void Paint(Painter painter, int top)
+        {
+            if (Style.IsColumn)
+            {
+                PaintInColumn(painter, top);
+                return;
+            }
+
+            painter.DrawFrame(TouchSkin.GetFrame("list"), 0, 0, Width, Height);
 
             // The characters are drawn one by one where Advance puts them, which is where the
             // caret and a tap find them.
-            Font font = Gui.Font;
+            Font font = Style.Body;
             int lineHeight = LineHeight;
-            int argb = TouchSkin.TextColor.ToArgb();
             int right = Width - Padding;
-            int first = Math.Max(0, (_offset - Padding) / lineHeight);
+            int first = Math.Max(0, (Offset - Padding) / lineHeight);
             for (int line = first; line < _starts.Count; line++)
             {
-                int y = Padding + (line * lineHeight) - _offset;
-                if (y >= textHeight)
+                int y = Padding + (line * lineHeight) - Offset;
+                if (y >= Height)
                 {
                     break;
                 }
@@ -244,7 +243,7 @@ namespace Aura.UI.Touch
                     char c = _text[i];
                     if (c > ' ')
                     {
-                        DrawChar(c, font, argb, x, y);
+                        TextDrawing.DrawChar(painter.Canvas, c, font, TouchSkin.TextColor, x, y);
                     }
 
                     x += Advance(font, c);
@@ -255,23 +254,51 @@ namespace Aura.UI.Touch
             {
                 int line = LineOf(_caretIndex);
                 int x = Math.Min(Padding + XOf(line, _caretIndex), right);
-                int y = Padding + (line * lineHeight) - _offset;
-                if (y + font.Height > 0 && y < textHeight)
+                int y = Padding + (line * lineHeight) - Offset;
+                if (y + font.Height > 0 && y < Height)
                 {
-                    DrawFrame(_caret, x - 1, y, CaretWidth, font.Height);
+                    painter.DrawFrame(TouchSkin.GetFrame("cursor.caret"), x - 1, y, CaretWidth, font.Height);
                 }
             }
 
-            int scrollable = MaxOffset;
-            if (scrollable > 0)
+            PaintThumb(painter);
+        }
+
+        /// <summary>On a phone the whole area takes a tap, which puts the caret where it lands.</summary>
+        public override int ItemAt(Painter painter, int top, int x, int y)
+        {
+            return Style.IsColumn ? NoItem : 0;
+        }
+
+        public override void Tap(int item)
+        {
+            PlaceCaret(Gui.Pointer.X, Gui.Pointer.Y);
+            if (_editing)
             {
-                // A line cut by the area's edge is drawn square to it: the skin puts the screen's
-                // color back around the card's round corners.
-                DrawFrame(_corners, 0, 0, Width, textHeight);
-                int rail = textHeight - (ThumbInset * 2);
-                int height = Math.Max(MinThumbHeight, (int)((long)rail * textHeight / (textHeight + scrollable)));
-                int top = ThumbInset + (int)((long)(rail - height) * _offset / scrollable);
-                DrawFrame(_thumb, Width - ThumbInset - ThumbWidth, top, ThumbWidth, height);
+                ShiftAtLineStart();
+                ShowCaret();
+            }
+            else
+            {
+                IsEditing = true;
+            }
+
+            MarkDirty();
+        }
+
+        private void PaintInColumn(Painter painter, int top)
+        {
+            Font font = Style.Small;
+            for (int i = Math.Max(0, -top / font.Height); i < _columnLines.Count; i++)
+            {
+                int y = top + (i * font.Height);
+                if (y >= painter.Height)
+                {
+                    break;
+                }
+
+                int room = Math.Min(painter.WidthAt(y, font.Height), MaxColumnWidth);
+                painter.DrawText(_columnLines[i].For(room), font, _text.Length == 0 ? TouchSkin.DimTextColor : TouchSkin.TextColor, painter.CenterX - (room / 2), y);
             }
         }
 
@@ -419,103 +446,10 @@ namespace Aura.UI.Touch
             return cut && end > _starts[line] ? end - 1 : end;
         }
 
-        private void Press(PointerManager pointer, long now)
-        {
-            // A finger on lines that still move stops them, and puts no caret when it lifts.
-            _tracking = true;
-            _dragging = _speed != 0;
-            _speed = 0;
-            _pressY = pointer.Y;
-            _pressOffset = _offset;
-            _lastY = pointer.Y;
-            _lastTime = now;
-        }
-
-        private void Track(PointerManager pointer, long now)
-        {
-            int moved = pointer.Y - _pressY;
-            if (!_dragging && Math.Abs(moved) > DragDistance && MaxOffset > 0)
-            {
-                _dragging = true;
-                _lastY = pointer.Y;
-                _lastTime = now;
-            }
-
-            if (!_dragging)
-            {
-                return;
-            }
-
-            ScrollTo(_pressOffset - moved);
-
-            // The speed the finger had over the last moments is the one it throws the lines with.
-            long elapsed = now - _lastTime;
-            if (elapsed >= SpeedWindowMilliseconds)
-            {
-                _speed = (int)Math.Clamp((_lastY - pointer.Y) * 1000L / elapsed, -MaxSpeed, MaxSpeed);
-                _lastY = pointer.Y;
-                _lastTime = now;
-            }
-        }
-
-        private void Release(PointerManager pointer, long now)
-        {
-            _tracking = false;
-            _lastTime = now;
-            if (_dragging)
-            {
-                _dragging = false;
-                return;
-            }
-
-            // A tap is the release seen on the lines. An area hidden while the finger was down
-            // comes back with the button already up: that one is not a tap.
-            if (pointer.IsLeftButtonReleased && IsInside(pointer.X, pointer.Y))
-            {
-                PlaceCaret(pointer.X, pointer.Y);
-                if (_editing)
-                {
-                    ShiftAtLineStart();
-                    ShowCaret();
-                }
-                else
-                {
-                    IsEditing = true;
-                }
-
-                MarkDirty();
-            }
-        }
-
-        /// <summary>Moves the lines at the speed the finger left them, which wears off.</summary>
-        private void Glide(long now)
-        {
-            if (_speed == 0)
-            {
-                return;
-            }
-
-            // A pass too short to move the lines a pixel leaves its time to the next one.
-            long elapsed = Math.Min(now - _lastTime, MaxStepMilliseconds);
-            int step = (int)(_speed * elapsed / 1000);
-            if (step == 0)
-            {
-                return;
-            }
-
-            _lastTime = now;
-            ScrollTo(_offset + step);
-            _speed -= (int)(_speed * Friction * elapsed / 1000);
-            if (Math.Abs(_speed) < StopSpeed || _offset == 0 || _offset == MaxOffset)
-            {
-                _speed = 0;
-            }
-        }
-
         /// <summary>Puts the caret between the two characters nearest to a point of the panel.</summary>
         private void PlaceCaret(int panelX, int panelY)
         {
-            int line = Math.Clamp((panelY - AbsoluteY - Padding + _offset) / LineHeight, 0, _starts.Count - 1);
+            int line = Math.Clamp((panelY - AbsoluteY - Padding + Offset) / LineHeight, 0, _starts.Count - 1);
             _caretIndex = IndexAt(line, panelX - AbsoluteX - Padding);
             _goalX = -1;
         }
@@ -523,7 +457,7 @@ namespace Aura.UI.Touch
         /// <summary>How far from the left of the lines a place of a line is, in pixels.</summary>
         private int XOf(int line, int index)
         {
-            Font font = Gui.Font;
+            Font font = Style.Body;
             int x = 0;
             for (int i = _starts[line]; i < index; i++)
             {
@@ -536,7 +470,7 @@ namespace Aura.UI.Touch
         /// <summary>The place of a line nearest to a distance from the left of the lines: before a character up to its middle, after it past.</summary>
         private int IndexAt(int line, int x)
         {
-            Font font = Gui.Font;
+            Font font = Style.Body;
             int end = LineEnd(line);
             int left = 0;
             for (int i = _starts[line]; i < end; i++)
@@ -566,23 +500,13 @@ namespace Aura.UI.Touch
         private void ShowCaret()
         {
             int top = Padding + (LineOf(_caretIndex) * LineHeight);
-            if (top - Padding < _offset)
+            if (top - Padding < Offset)
             {
-                ScrollTo(top - Padding);
+                JumpTo(top - Padding);
             }
-            else if (top + LineHeight + Padding > _offset + Height)
+            else if (top + LineHeight + Padding > Offset + Height)
             {
-                ScrollTo(top + LineHeight + Padding - Height);
-            }
-        }
-
-        private void ScrollTo(int offset)
-        {
-            int clamped = Math.Clamp(offset, 0, MaxOffset);
-            if (clamped != _offset)
-            {
-                _offset = clamped;
-                MarkDirty();
+                JumpTo(top + LineHeight + Padding - Height);
             }
         }
 
@@ -621,7 +545,7 @@ namespace Aura.UI.Touch
             _starts.Clear();
             _ends.Clear();
 
-            Font font = Gui.Font;
+            Font font = Style.Body;
             int room = Math.Max(1, Width - (Padding * 2) - CaretWidth);
             string text = _text;
             int start = 0;

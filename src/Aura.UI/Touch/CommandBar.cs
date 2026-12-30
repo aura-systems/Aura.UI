@@ -2,48 +2,56 @@
 
 #nullable enable
 
+using System;
 using System.Collections.Generic;
 using System.Drawing;
-using Aura.UI.Components;
 using Aura.UI.Skin;
 
 namespace Aura.UI.Touch
 {
     /// <summary>
-    /// A bar of commands, for the bottom of a screen: each a glyph of the touch skin over a
-    /// word, and all the same width. A tap on a command runs it. A command that is not enabled is
-    /// dimmed and ignores the finger.
+    /// Commands side by side, each a glyph of the touch skin over a word, and all the same width. A
+    /// tap on a command runs it. On a phone they are a bar, for the bottom of a screen. A column has
+    /// no room for a bar that stays: they are round buttons in it, each with its word under it.
     /// </summary>
-    public sealed class CommandBar : Component
+    public sealed class CommandBar : TouchComponent
     {
-        public const int BarHeight = 108;
-
         /// <summary>The most commands a bar has room for.</summary>
         public const int MaxCommands = 5;
 
+        private const int BarHeight = 108;
         private const int GlyphSize = 40;
         private const int GlyphTop = 14;
         private const int LabelTop = 62;
 
-        /// <summary>Space between the edge of a command and what lights up under the finger.</summary>
+        /// <summary>On a phone, the space between the edge of a command and what lights up under the finger.</summary>
         private const int PressedInset = 6;
+
+        /// <summary>In a column, the diameter of a command's button, and the least it has where the panel is narrow.</summary>
+        private const int MaxDiameter = 68;
+        private const int MinDiameter = 44;
+
+        /// <summary>In a column, the most room a command takes across, and the space kept on each side of its button.</summary>
+        private const int MaxSlot = 118;
+        private const int SlotPadding = 6;
+
+        private const int LabelGap = 4;
+
+        /// <summary>The space a word of a column leaves to the next.</summary>
+        private const int WordGap = 4;
 
         /// <summary>How opaque the glyph of a command that is not enabled is drawn, of 255.</summary>
         private const byte DisabledOpacity = 80;
 
         private readonly List<Command> _commands = [];
-        private readonly Frame _pressed;
-
-        /// <summary>The command the finger went down on and still holds, -1 for none.</summary>
-        private int _held = -1;
 
         /// <summary>How many commands the bar has.</summary>
         public int Count => _commands.Count;
 
-        public CommandBar(int x, int y, int width) : base(x, y, width, BarHeight)
+        internal override int GapAbove => 20;
+
+        public CommandBar(int width) : base(0, 0, width, BarHeight)
         {
-            SetNormalFrame(TouchSkin.GetFrame("list"));
-            _pressed = TouchSkin.GetFrame("list.selection");
         }
 
         /// <summary>Adds a command after the ones the bar has.</summary>
@@ -57,105 +65,89 @@ namespace Aura.UI.Touch
             return command;
         }
 
-        /// <summary>A tap is a press and a release on the same command, as on a button.</summary>
-        public override void Update()
+        public override void Measure(int width)
         {
-            PointerManager pointer = Gui.Pointer;
-            int command = CommandAt(pointer.X, pointer.Y);
-
-            if (pointer.IsLeftPressOn(this))
-            {
-                Hold(command >= 0 && _commands[command].IsEnabled ? command : -1);
-            }
-            else if (_held >= 0 && !pointer.IsLeftButtonDown)
-            {
-                int held = _held;
-                Hold(-1);
-
-                // A bar hidden while a command was held comes back with the button already up:
-                // that one is not a tap.
-                if (command == held && pointer.IsLeftButtonReleased && _commands[held].IsEnabled)
-                {
-                    _commands[held].Click?.Invoke();
-                }
-            }
+            MeasuredHeight = !Style.IsColumn ? BarHeight : _commands.Count == 0 ? 0 : MaxDiameter + LabelGap + Style.Small.Height;
         }
 
-        public override void Draw()
+        public override void Paint(Painter painter, int top)
         {
-            Clear(Color.Transparent);
-            DrawFrame(Frame, 0, 0, Width, Height);
-            if (_commands.Count == 0)
+            bool column = Style.IsColumn;
+            if (!column)
             {
-                return;
+                painter.DrawFrame(TouchSkin.GetFrame("list"), 0, top, Width, BarHeight);
             }
 
-            int slot = Width / _commands.Count;
+            Place(painter, top, out int left, out int slot);
             for (int i = 0; i < _commands.Count; i++)
             {
                 Command command = _commands[i];
-                int left = i * slot;
-                if (i == _held)
+                int x = left + (i * slot);
+                byte opacity = command.IsEnabled ? byte.MaxValue : DisabledOpacity;
+                int labelTop = top + LabelTop;
+                int room = slot;
+                if (column)
                 {
-                    DrawFrame(_pressed, left + PressedInset, PressedInset, slot - (PressedInset * 2), Height - (PressedInset * 2));
-                }
-
-                if (command.IsEnabled)
-                {
-                    // The skin places a glyph in the middle of the rectangle it is given.
-                    DrawFrame(command.Glyph, left, GlyphTop, slot, GlyphSize);
+                    int diameter = Math.Clamp(slot - (SlotPadding * 2), MinDiameter, MaxDiameter);
+                    int middle = x + (slot / 2);
+                    int discTop = top + ((MaxDiameter - diameter) / 2);
+                    TouchPalette palette = TouchSkin.Palette;
+                    SoftShapes.FillDisc(painter.Canvas, middle - (diameter / 2), discTop, diameter, PressedItem == i ? palette.SurfacePressed : palette.Surface);
+                    FrameDrawing.DrawPicture(painter.Canvas, command.Glyph, middle - (command.Glyph.PictureWidth / 2), discTop + ((diameter - command.Glyph.PictureHeight) / 2), opacity);
+                    labelTop = top + MaxDiameter + LabelGap;
+                    room = slot - WordGap;
                 }
                 else
                 {
-                    DrawFaded(command.Glyph, left, GlyphTop, slot, GlyphSize);
+                    if (PressedItem == i)
+                    {
+                        painter.DrawFrame(TouchSkin.GetFrame("list.selection"), x + PressedInset, top + PressedInset, slot - (PressedInset * 2), BarHeight - (PressedInset * 2));
+                    }
+
+                    painter.DrawPicture(command.Glyph, x, top + GlyphTop, slot, GlyphSize, opacity);
                 }
 
                 Color color = command.IsEnabled ? TouchSkin.DimTextColor : TouchSkin.OffTextColor;
-                DrawString(command.Text, Gui.Font, color, left + ((slot - Gui.Font.MeasureString(command.Text)) / 2), LabelTop);
+                int width = command.Label.WidthFor(room);
+                int labelLeft = column ? x + (slot / 2) - (width / 2) : x + ((slot - width) / 2);
+                painter.DrawText(command.Label.For(room), Style.Small, color, labelLeft, labelTop);
             }
         }
 
-        /// <summary>
-        /// Draws a glyph, a frame that is one picture, in the middle of a rectangle, at its own
-        /// size and faded: what a command that is not enabled shows of it.
-        /// </summary>
-        private void DrawFaded(Frame glyph, int x, int y, int width, int height)
+        public override int ItemAt(Painter painter, int top, int x, int y)
         {
-            if (glyph.Regions.Length == 0)
+            if (_commands.Count == 0 || y < top || y >= top + (Style.IsColumn ? MeasuredHeight : BarHeight))
             {
-                return;
+                return NoItem;
             }
 
-            Frame.Region region = glyph.Regions[0];
-            Rectangle source = region.SourceRegion;
-            if (region.Texture is null || source is null)
-            {
-                return;
-            }
-
-            System.Drawing.Rectangle destination = new(x + ((width - source.Width) / 2), y + ((height - source.Height) / 2), source.Width, source.Height);
-            GetBuffer().DrawImage(region.Texture, destination, new System.Drawing.Rectangle(source.Left, source.Top, source.Width, source.Height), DisabledOpacity);
+            Place(painter, top, out int left, out int slot);
+            int index = x < left ? NoItem : (x - left) / slot;
+            return index >= 0 && index < _commands.Count && _commands[index].IsEnabled ? index : NoItem;
         }
 
-        private void Hold(int command)
+        public override void Tap(int item)
         {
-            if (command != _held)
+            if (item >= 0 && item < _commands.Count && _commands[item].IsEnabled)
             {
-                _held = command;
-                MarkDirty();
+                _commands[item].Click?.Invoke();
             }
         }
 
-        /// <summary>The command under a point of the panel, -1 when the point is off the bar.</summary>
-        private int CommandAt(int panelX, int panelY)
+        /// <summary>Where the first command is across the canvas, and how wide each is: they share the width there is.</summary>
+        private void Place(Painter painter, int top, out int left, out int slot)
         {
-            if (_commands.Count == 0 || !IsInside(panelX, panelY))
+            int count = Math.Max(1, _commands.Count);
+            if (Style.IsColumn)
             {
-                return -1;
+                slot = Math.Min(painter.WidthAt(top, MeasuredHeight) / count, MaxSlot);
+                left = painter.CenterX - (slot * count / 2);
             }
-
-            int command = (panelX - AbsoluteX) / (Width / _commands.Count);
-            return command >= 0 && command < _commands.Count ? command : -1;
+            else
+            {
+                slot = painter.MaxWidth / count;
+                left = painter.CenterX - (painter.MaxWidth / 2);
+            }
         }
     }
 }

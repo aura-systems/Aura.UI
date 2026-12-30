@@ -246,7 +246,7 @@ namespace Aura.UI
 
             void CheckComponent(Component component)
             {
-                if (component.Visible && component.IsInside(X, Y))
+                if (component.IsInside(X, Y) && component.IsShown)
                 {
                     if (component.zIndex > topZIndex)
                     {

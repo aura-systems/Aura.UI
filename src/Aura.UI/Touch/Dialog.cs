@@ -8,32 +8,33 @@ using System.Collections.Generic;
 namespace Aura.UI.Touch
 {
     /// <summary>
-    /// A question a screen asks over everything else it shows: a card with a title, a text, a
-    /// field to type in when it asks for one, and one or two buttons. The second button goes
-    /// on with what the dialog asks; the first, which every dialog has, leaves it. Either closes
-    /// the dialog. A <see cref="DialogLayer"/> shows it.
+    /// A question a screen asks over everything else it shows: a title, a text, a field to type in
+    /// when it asks for one, and one or two buttons. The second button goes on with what the dialog
+    /// asks; the first, which every dialog has, leaves it. Either closes the dialog.
+    /// <para>
+    /// On a phone it is a card a <see cref="DialogLayer"/> shows over the screen. In a column it has
+    /// the whole panel, and is a column as the screen's is: a long text scrolls.
+    /// </para>
     /// </summary>
-    public sealed class Dialog : Container
+    public sealed class Dialog : TouchComponent
     {
         private const int Padding = 32;
 
-        /// <summary>Space between the dialog's parts.</summary>
+        /// <summary>On a phone, the space between the dialog's parts, and between its title and the text under it.</summary>
         private const int Gap = 24;
-
-        /// <summary>Space between the title and the text under it.</summary>
         private const int TextGap = 16;
 
-        private const int ButtonHeight = 88;
-        private const int ButtonGap = 16;
+        /// <summary>How many items a part can have: the dialog's own count them part after part.</summary>
+        private const int ItemsPerPart = 100;
 
-        /// <summary>The most lines of text a dialog shows.</summary>
-        private const int MaxLines = 10;
+        private readonly TouchLabel _message = new(string.Empty, LabelKind.Message, true);
+        private readonly bool _goesOn;
 
-        private readonly string _title;
-        private readonly QuietButton _cancel;
-        private readonly TouchButton? _accept;
-        private string _message = string.Empty;
-        private List<string> _lines = [];
+        /// <summary>What the dialog is made of, top to bottom.</summary>
+        internal List<TouchComponent> Parts { get; } = [];
+
+        /// <summary>In a column, how far the dialog is scrolled.</summary>
+        internal int Scroll { get; set; }
 
         /// <summary>The field the dialog has a text typed in, null for a dialog that asks for none.</summary>
         public TextField? Field { get; }
@@ -44,57 +45,40 @@ namespace Aura.UI.Touch
         /// <summary>Called once the dialog is closed by the button that goes on, or by Enter in its field.</summary>
         public Action? Accepted { get; set; }
 
-        /// <summary>
-        /// What the dialog says under its title, cut into lines as wide as the card. The card
-        /// takes the height of its text.
-        /// </summary>
+        /// <summary>What the dialog says under its title. The card takes the height of its text.</summary>
         public string Message
         {
-            get => _message;
-            set
-            {
-                _message = value;
-                _lines = TextLines.Wrap(value, Gui.Font, Width - (Padding * 2), MaxLines);
-                Compose();
-            }
+            get => _message.Text;
+            set => _message.Text = value;
         }
 
-        /// <param name="width">The card's width.</param>
+        protected override int PaintedWidth => Width - (Padding * 2);
+
+        /// <param name="width">The width of a phone's card.</param>
         /// <param name="accept">What the button that goes on says, null for a dialog that only tells.</param>
         /// <param name="cancel">What the button that leaves the dialog says.</param>
         /// <param name="hasField">Whether the dialog has a field to type in.</param>
-        public Dialog(int width, string title, string? accept, string cancel, bool hasField)
-            : base(0, 0, width, ButtonHeight, "window.dialog")
+        public Dialog(int width, string title, string? accept, string cancel, bool hasField) : base(0, 0, width, 0)
         {
-            _title = title;
-
-            int inner = width - (Padding * 2);
+            _goesOn = accept is not null;
+            Parts.Add(new Heading { Title = title });
+            Parts.Add(_message);
             if (hasField)
             {
-                Field = new TextField(Padding, 0, inner)
+                Field = new TextField(0, 0, PaintedWidth)
                 {
                     Enter = Accept
                 };
-                AddChild(Field);
+                Parts.Add(Field);
             }
 
-            int buttonWidth = accept is null ? inner : (inner - ButtonGap) / 2;
-            _cancel = new QuietButton(cancel, Padding, 0, buttonWidth, ButtonHeight)
+            Parts.Add(new DialogButtons(cancel, accept, Cancel, Accept));
+            for (int i = 0; i < Parts.Count; i++)
             {
-                Click = Cancel
-            };
-            AddChild(_cancel);
-
-            if (accept is not null)
-            {
-                _accept = new TouchButton(accept, width - Padding - buttonWidth, 0, buttonWidth, ButtonHeight)
-                {
-                    Click = Accept
-                };
-                AddChild(_accept);
+                Parts[i].HoldIn(PartChanged);
             }
 
-            Compose();
+            PartChanged();
         }
 
         /// <summary>Leaves the dialog as its first button does: nothing comes of it.</summary>
@@ -103,54 +87,78 @@ namespace Aura.UI.Touch
             Closing?.Invoke();
         }
 
-        /// <summary>Titles and text, over the card.</summary>
-        protected override void DrawBackground()
+        /// <summary>The keys first, for the field.</summary>
+        public override void Update()
         {
-            int fontHeight = Gui.Font.Height;
-            DrawString(_title, Gui.Font, TouchSkin.TextColor, Padding, Padding);
+            Field?.TakeKeys();
+            base.Update();
+        }
 
-            int top = Padding + fontHeight + TextGap;
-            for (int i = 0; i < _lines.Count; i++)
+        public override void Paint(Painter painter, int top)
+        {
+            painter.DrawFrame(TouchSkin.GetFrame("window.dialog"), 0, top, Width, Height);
+            for (int i = 0; i < Parts.Count; i++)
             {
-                DrawString(_lines[i], Gui.Font, TouchSkin.DimTextColor, Padding, top + (i * fontHeight));
+                TouchComponent part = Parts[i];
+                part.PressedItem = PressedItem != NoItem && PressedItem / ItemsPerPart == i ? PressedItem % ItemsPerPart : NoItem;
+                part.Paint(painter, top + part.Top);
             }
+        }
+
+        public override int ItemAt(Painter painter, int top, int x, int y)
+        {
+            for (int i = 0; i < Parts.Count; i++)
+            {
+                TouchComponent part = Parts[i];
+                int partTop = top + part.Top;
+                if (y >= partTop && y < partTop + part.MeasuredHeight)
+                {
+                    int item = part.ItemAt(painter, partTop, x, y);
+                    return item == NoItem ? NoItem : (i * ItemsPerPart) + item;
+                }
+            }
+
+            return NoItem;
+        }
+
+        public override void Tap(int item)
+        {
+            Parts[item / ItemsPerPart].Tap(item % ItemsPerPart);
         }
 
         /// <summary>Goes on with what the dialog asks. A dialog that only tells has nothing to go on with.</summary>
         private void Accept()
         {
-            if (_accept is null)
+            if (_goesOn)
             {
-                return;
+                Closing?.Invoke();
+                Accepted?.Invoke();
             }
-
-            Closing?.Invoke();
-            Accepted?.Invoke();
         }
 
-        /// <summary>Places the field and the buttons under the text, and gives the card the height of it all.</summary>
-        private void Compose()
+        /// <summary>A part changed. On a phone the parts are placed again on the card, which takes the height of them all.</summary>
+        private void PartChanged()
         {
-            int fontHeight = Gui.Font.Height;
-            int bottom = Padding + fontHeight;
-            if (_lines.Count > 0)
+            if (!Style.IsColumn)
             {
-                bottom += TextGap + (_lines.Count * fontHeight);
-            }
+                int bottom = Padding;
+                for (int i = 0; i < Parts.Count; i++)
+                {
+                    TouchComponent part = Parts[i];
+                    part.Measure(PaintedWidth);
+                    if (part.MeasuredHeight > 0 && i > 0)
+                    {
+                        bottom += ReferenceEquals(part, _message) ? TextGap : Gap;
+                    }
 
-            if (Field is not null)
-            {
-                Field.Y = bottom + Gap;
-                bottom = Field.Y + TextField.FieldHeight;
-            }
+                    part.Top = bottom;
+                    bottom += part.MeasuredHeight;
+                }
 
-            _cancel.Y = bottom + Gap;
-            _accept?.Y = _cancel.Y;
-
-            int height = _cancel.Y + ButtonHeight + Padding;
-            if (height != Height)
-            {
-                SetSize(Width, height);
+                if (bottom + Padding != Height)
+                {
+                    SetSize(Width, bottom + Padding);
+                }
             }
 
             MarkDirty();

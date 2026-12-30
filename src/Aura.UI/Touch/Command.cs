@@ -14,7 +14,6 @@ namespace Aura.UI.Touch
     public sealed class Command
     {
         private readonly CommandBar _bar;
-        private string _text;
         private bool _enabled = true;
 
         /// <summary>The frame of the skin the command shows.</summary>
@@ -26,12 +25,12 @@ namespace Aura.UI.Touch
         /// <summary>The word under the glyph.</summary>
         public string Text
         {
-            get => _text;
+            get => Label.Text;
             set
             {
-                if (value != _text)
+                if (value != Label.Text)
                 {
-                    _text = value;
+                    Label.Text = value;
                     _bar.MarkDirty();
                 }
             }
@@ -51,11 +50,13 @@ namespace Aura.UI.Touch
             }
         }
 
+        internal FittedText Label { get; }
+
         internal Command(CommandBar bar, Frame glyph, string text)
         {
             _bar = bar;
             Glyph = glyph;
-            _text = text;
+            Label = new FittedText(text, TouchSkin.Style.Small);
         }
     }
 }
