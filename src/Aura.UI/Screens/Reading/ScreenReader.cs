@@ -16,7 +16,8 @@ namespace Aura.UI.Screens
     /// <list type="bullet">
     /// <item>Screen, the root: title, onBack (Back was asked for: the screen is left only when the
     /// app's code asks for it), onOpen (the system gave the app a file to open, whose path the
-    /// app's code asks for). Its elements are one under the other.</item>
+    /// app's code asks for), onShow (the screen is shown again, after another one was in its
+    /// place). Its elements are one under the other.</item>
     /// <item>Page, elements of the screen that are shown together: id, title (what the top of the
     /// screen says while the page is shown: the screen's own title without it). A screen shows
     /// one of its pages at a time, the first of the file at the start, and the app's code shows
@@ -76,10 +77,11 @@ namespace Aura.UI.Screens
         /// <exception cref="InvalidDataException">The file is wrong.</exception>
         public void Read(LayoutTag screen)
         {
-            screen.Allow("title", "onBack", "onOpen");
+            screen.Allow("title", "onBack", "onOpen", "onShow");
             _layout.Title = screen.Text("title") ?? throw screen.Error("<Screen> has no title.");
             _layout.BackEvent = screen.Text("onBack");
             _layout.OpenEvent = screen.Text("onOpen");
+            _layout.ShowEvent = screen.Text("onShow");
 
             foreach (LayoutTag element in screen.Children())
             {

@@ -137,6 +137,12 @@ namespace Aura.UI.Screens
         /// </summary>
         public string? OpenEvent { get; internal set; }
 
+        /// <summary>
+        /// The event the system raises when the screen is shown again, after another one was in its
+        /// place (onShow="refresh"), null when the file names none.
+        /// </summary>
+        public string? ShowEvent { get; internal set; }
+
         /// <summary>The app's code, or Back, asked to leave the screen. The host clears it once it has.</summary>
         public bool LeaveRequested { get; set; }
 
