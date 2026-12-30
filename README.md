@@ -21,6 +21,10 @@ Every kernel starts with `Gui.Initialize`, in `Aura.UI`. After that:
 | the screens of a phone or a watch, for a finger | `Aura.UI.Touch` and `Aura.UI.Screens` | the host's own |
 | a desktop with windows, for a mouse | `Aura.UI.Desktop` | Suave, in the kit |
 
+![The same kit under three systems. A phone's shell shows its screens with a PhoneView and a watch's with a WatchView, over the same layout files, touch components and theme. A desktop creates the components of Aura.UI.Desktop itself, with the Suave skin. All three stand on Gui.Initialize and the shared folders, and those on Cosmos.](docs/images/architecture.svg)
+
+The desktop's column names no system: AuraOS has not been moved onto the kit yet.
+
 A folder of `src/Aura.UI/` is a namespace. The folders inside one only sort its files: there is one `Aura.UI.Touch` to import, whatever the component.
 
 | Folder | What is in it |
@@ -110,6 +114,7 @@ Both are used the same way: `Show(screen)`, `Update()` once a pass, `HasChanged(
 | | `PhoneView` | `WatchView` |
 |---|---|---|
 | The screen | its title, then its components, each at its place | one column that scrolls as a whole, with the title at its top and the time over it (`screen.Time`) |
+| `Show` of another screen | frees the one it showed: a host that keeps several screens open makes a view for each | leaves the one it showed as it is, and it can be shown again: one view does for the whole watch |
 | Back | the host calls `TakeBack()`: false means nothing took it, and the screen is to be left | the finger pulls the screen aside. `screen.LeaveRequested` says it is to be left |
 | A dialog | over the screen, which is dimmed | the whole panel |
 | Typing | the keyboard comes at the bottom, and the components move above it | an address, a time or a date is typed on a small keypad. A text is read only |
