@@ -1,49 +1,13 @@
 /*
 * PROJECT:          Aura Operating System Development
-* CONTENT:          Layout element base classes
+* CONTENT:          Layout element base class
 * PROGRAMMERS:      Valentin Charbonnier <valentinbreiz@gmail.com>
 */
-
-using System.Collections.Generic;
 
 namespace Aura.UI.Layout
 {
     /// <summary>
-    /// Where an element sits in the space its container gives it. Stretch resizes it to fill that space.
-    /// </summary>
-    public enum Alignment
-    {
-        Start,
-        Center,
-        End,
-        Stretch
-    }
-
-    /// <summary>
-    /// Space around an element (margin) or inside a container (padding), in pixels.
-    /// </summary>
-    public struct Thickness
-    {
-        public int Left;
-        public int Top;
-        public int Right;
-        public int Bottom;
-
-        public Thickness(int left, int top, int right, int bottom)
-        {
-            Left = left;
-            Top = top;
-            Right = right;
-            Bottom = bottom;
-        }
-
-        public int Horizontal => Left + Right;
-
-        public int Vertical => Top + Bottom;
-    }
-
-    /// <summary>
-    /// An element of a layout file: a control (ControlNode) or a container placing its children
+    /// An element of a layout file: a component (ComponentNode) or a container placing its children
     /// (StackNode, GridNode). Placing runs in two passes, as in WPF: Measure computes the size each
     /// element wants, then Arrange gives it its place, in window coordinates.
     /// </summary>
@@ -93,36 +57,5 @@ namespace Aura.UI.Layout
         /// Places the element in a slot (window coordinates, margin included). Measure runs first.
         /// </summary>
         public abstract void Arrange(int x, int y, int width, int height);
-    }
-
-    /// <summary>
-    /// An element holding other elements.
-    /// </summary>
-    public abstract class ContainerNode : LayoutNode
-    {
-        public List<LayoutNode> Children = new List<LayoutNode>();
-        public Thickness Padding;
-
-        private bool _visible = true;
-
-        /// <summary>
-        /// Hiding a container hides all its elements, showing it shows them all again.
-        /// </summary>
-        public override bool Visible
-        {
-            get
-            {
-                return _visible;
-            }
-            set
-            {
-                _visible = value;
-
-                foreach (LayoutNode child in Children)
-                {
-                    child.Visible = value;
-                }
-            }
-        }
     }
 }

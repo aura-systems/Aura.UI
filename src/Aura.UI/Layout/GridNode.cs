@@ -10,23 +10,6 @@ using System.Collections.Generic;
 namespace Aura.UI.Layout
 {
     /// <summary>
-    /// A row of a grid: its elements fill the grid's columns from the left, ColumnSpan columns each.
-    /// The grid places them; hiding the row hides the whole line.
-    /// </summary>
-    public class RowNode : ContainerNode
-    {
-        public override void Measure()
-        {
-            // GridNode measures the cells, column by column.
-        }
-
-        public override void Arrange(int x, int y, int width, int height)
-        {
-            // GridNode places the cells, column by column.
-        }
-    }
-
-    /// <summary>
     /// Places the elements of its rows in aligned columns, like a form: labels in the first column,
     /// fields in the second. A column is a width in pixels, Auto (its widest element) or Star (the
     /// width the other columns leave, shared between several). A row is as tall as its tallest

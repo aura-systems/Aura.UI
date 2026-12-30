@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="348" viewBox="0 0 800 348">
+  <title>The layers of Aura.UI under a phone, a watch and a desktop</title>
+  <style>
+    rect { fill: #fff; stroke: #000; }
+    .host { fill: #e6e6e6; }
+    text { font: 14px Helvetica, Arial, sans-serif; text-anchor: middle; }
+    .name { font-size: 16px; font-weight: bold; }
+  </style>
+  <rect width="800" height="348" style="stroke: none"/>
+
+  <!-- The systems -->
+  <rect class="host" x="10.5" y="10.5" width="260" height="44"/>
+  <text class="name" x="140" y="38">PegasiOS (phone)</text>
+  <rect class="host" x="270.5" y="10.5" width="260" height="44"/>
+  <text class="name" x="400" y="38">GlieseOS (watch)</text>
+  <rect class="host" x="530.5" y="10.5" width="259" height="44"/>
+  <text class="name" x="660" y="38">a desktop</text>
+
+  <!-- Screens -->
+  <rect x="10.5" y="54.5" width="260" height="44"/>
+  <text class="name" x="140" y="82">PhoneView</text>
+  <rect x="270.5" y="54.5" width="260" height="44"/>
+  <text class="name" x="400" y="82">WatchView</text>
+  <rect x="10.5" y="98.5" width="520" height="60"/>
+  <text class="name" x="270" y="124">Screens</text>
+  <text x="270" y="145">a screen read from a layout file</text>
+
+  <!-- Touch -->
+  <rect x="10.5" y="158.5" width="520" height="60"/>
+  <text class="name" x="270" y="184">Touch</text>
+  <text x="270" y="205">Button, Label, Card, ListBox, Dialog, Keyboard...</text>
+
+  <!-- Desktop -->
+  <rect x="530.5" y="54.5" width="259" height="164"/>
+  <text class="name" x="660" y="124">Desktop</text>
+  <text x="660" y="145">Window, Button, Label, ListBox,</text>
+  <text x="660" y="164">TextBox, ContextMenu...</text>
+
+  <!-- What they share -->
+  <rect x="10.5" y="218.5" width="779" height="60"/>
+  <text class="name" x="400" y="244">Gui</text>
+  <text x="400" y="265">Components, Layout, Skins, Input, Drawing, Xml</text>
+
+  <rect class="host" x="10.5" y="278.5" width="779" height="59"/>
+  <text class="name" x="400" y="304">Cosmos</text>
+  <text x="400" y="325">Canvas, mouse, keyboard, fonts</text>
+</svg>

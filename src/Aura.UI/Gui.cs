@@ -1,7 +1,10 @@
 // This code is licensed under the BSD 3-Clause license (see LICENSE for details)
 
 using System;
-using Aura.UI.Skin;
+using Aura.UI.Components;
+using Aura.UI.Drawing;
+using Aura.UI.Input;
+using Aura.UI.Skins;
 using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Graphics.Fonts;
 
@@ -9,8 +12,8 @@ namespace Aura.UI
 {
     /// <summary>
     /// What the components of the kit share: the screen they are composed on, the default font,
-    /// the theme, the icons, the pointer and the window manager. In Aura these were statics of
-    /// the kernel (Kernel.font, Kernel.ThemeManager, Explorer.WindowManager); here the system
+    /// the skin, the icons, the pointer and the window manager. In Aura these were statics of
+    /// the kernel (Kernel.font, Kernel.Skin, Explorer.WindowManager); here the system
     /// that hosts the kit hands them over once, with Initialize, before it creates a component.
     /// </summary>
     public static class Gui
@@ -24,14 +27,15 @@ namespace Aura.UI
         public static Font Font { get; set; }
 
         /// <summary>
-        /// The skin the components take their frames from.
+        /// The skin the desktop's components take their frames from. The touch components have a
+        /// theme of their own, which the host gives them.
         /// </summary>
-        public static ThemeManager Theme { get; private set; }
+        public static Skin Skin { get; private set; }
 
         /// <summary>
         /// The icons the components draw (a window's close button, the cursors).
         /// </summary>
-        public static ResourceManager Resources { get; private set; }
+        public static IconSet Icons { get; private set; }
 
         /// <summary>
         /// Orders the root components and composes them on the screen.
@@ -66,7 +70,7 @@ namespace Aura.UI
         public static bool IsInitialized => Windows != null;
 
         /// <summary>
-        /// Starts the kit on that screen with the default theme (Suave) and the kit's window manager.
+        /// Starts the kit on that screen with the default skin (Suave) and the kit's window manager.
         /// </summary>
         /// <param name="screen">The canvas the frames are composed on.</param>
         /// <param name="font">The default font.</param>
@@ -76,7 +80,7 @@ namespace Aura.UI
         }
 
         /// <summary>
-        /// Starts the kit on that screen with the default theme (Suave) and a window manager of the
+        /// Starts the kit on that screen with the default skin (Suave) and a window manager of the
         /// host's own (one that also draws its applications, as Aura's does).
         /// </summary>
         public static void Initialize(Canvas screen, Font font, WindowManager windows)
@@ -88,11 +92,8 @@ namespace Aura.UI
             Font = font;
             Screen = screen;
 
-            Resources = new ResourceManager();
-            Resources.LoadDefaults();
-
-            Theme = new ThemeManager();
-            Theme.LoadDefault();
+            Icons = IconSet.LoadDefault();
+            Skin = Skin.LoadDefault();
 
             Windows = windows;
             Windows.SetScreen(screen);
