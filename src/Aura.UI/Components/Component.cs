@@ -7,20 +7,14 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using Aura.UI.Skin;
+using Aura.UI.Drawing;
+using Aura.UI.Skins;
 using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Graphics.Fonts;
 using Cosmos.Kernel.System.Input;
 
 namespace Aura.UI.Components
 {
-    public enum State
-    {
-        Normal,
-        Highlighted,
-        Pressed,
-    }
-
     public class Component : IDisposable
     {
         public static List<Component> Components = new List<Component>();
@@ -45,13 +39,13 @@ namespace Aura.UI.Components
         {
             get
             {
-                return _rectangle.Left;
+                return _bounds.Left;
             }
             set
             {
                 int width = Width;
-                _rectangle.Left = value;
-                _rectangle.Right = value + width;
+                _bounds.Left = value;
+                _bounds.Right = value + width;
 
                 ComputeAbsoluteX();
             }
@@ -61,13 +55,13 @@ namespace Aura.UI.Components
         {
             get
             {
-                return _rectangle.Top;
+                return _bounds.Top;
             }
             set
             {
                 int height = Height;
-                _rectangle.Top = value;
-                _rectangle.Bottom = value + height;
+                _bounds.Top = value;
+                _bounds.Bottom = value + height;
 
                 ComputeAbsoluteY();
             }
@@ -77,7 +71,7 @@ namespace Aura.UI.Components
         {
             get
             {
-                return _rectangle.Right - _rectangle.Left;
+                return _bounds.Right - _bounds.Left;
             }
         }
 
@@ -85,7 +79,7 @@ namespace Aura.UI.Components
         {
             get
             {
-                return _rectangle.Bottom - _rectangle.Top;
+                return _bounds.Bottom - _bounds.Top;
             }
         }
 
@@ -120,13 +114,17 @@ namespace Aura.UI.Components
         public virtual int PreferredHeight => -1;
 
         public bool ForceDirty { get; set; }
-        public RightClick RightClick { get; set; }
+        /// <summary>
+        /// The menu a right click on the component opens, null for none.
+        /// </summary>
+        public IPopup ContextMenu { get; set; }
+
         public Component Parent { get; set; }
         public List<Component> Children { get; set; }
         public int zIndex { get; set; }
         public bool IsRoot { get; set; }
         public Frame Frame { get; set; }
-        public State State { get; set; }
+        public ComponentState State { get; set; }
 
         /// <summary>
         /// How opaque the window manager composes the component on the screen, when it is a root
@@ -134,7 +132,7 @@ namespace Aura.UI.Components
         /// </summary>
         public byte Opacity { get; set; } = 0xFF;
 
-        private Rectangle _rectangle;
+        private Bounds _bounds;
 
         /// <summary>What the component draws in, made the first time it is asked for: one that something else paints has none.</summary>
         private Canvas _buffer;
@@ -153,14 +151,14 @@ namespace Aura.UI.Components
 
         public Component(int x, int y, int width, int height)
         {
-            _rectangle = new Rectangle(y, x, y + height, x + width);
+            _bounds = new Bounds(y, x, y + height, x + width);
             _dirty = true;
             ForceDirty = false;
             IsRoot = true;
             Children = new List<Component>();
             zIndex = 0;
             Gui.Windows.AddComponent(this);
-            State = State.Normal;
+            State = ComponentState.Normal;
 
             // A new component is a root: its absolute position is its position. Without this it
             // stayed (0, 0) until the component was moved, and IsInside looked in the wrong place.
@@ -170,16 +168,16 @@ namespace Aura.UI.Components
         public virtual void Update()
         {
             bool isInside = IsInside(Gui.Pointer.X, Gui.Pointer.Y);
-            State prevState = State;
+            ComponentState prevState = State;
 
-            if (isInside && State != State.Highlighted)
+            if (isInside && State != ComponentState.Highlighted)
             {
-                State = State.Highlighted;
+                State = ComponentState.Highlighted;
                 MarkDirty();
             }
-            else if (!isInside && State != State.Normal)
+            else if (!isInside && State != ComponentState.Normal)
             {
-                State = State.Normal;
+                State = ComponentState.Normal;
                 MarkDirty();
             }
 
@@ -193,13 +191,13 @@ namespace Aura.UI.Components
         {
             switch (State)
             {
-                case State.Normal:
+                case ComponentState.Normal:
                     Frame = _normalFrame;
                     break;
-                case State.Highlighted:
+                case ComponentState.Highlighted:
                     Frame = _highlightedFrame;
                     break;
-                case State.Pressed:
+                case ComponentState.Pressed:
                     Frame = _pressedFrame;
                     break;
             }
@@ -281,7 +279,7 @@ namespace Aura.UI.Components
 
         /// <summary>
         /// Copies that rectangle of the cache buffer (an app window's background, saved without its
-        /// controls) back into the buffer. Nothing without a cache buffer of the current size.
+        /// components) back into the buffer. Nothing without a cache buffer of the current size.
         /// </summary>
         private void RestoreBackground(int x, int y, int width, int height)
         {
@@ -310,27 +308,16 @@ namespace Aura.UI.Components
             }
         }
 
+        /// <summary>
+        /// The left button went down on the component. An open menu takes the click, and closes.
+        /// </summary>
         public virtual void HandleLeftClick()
         {
-            RightClick contextMenu = Gui.Windows.ContextMenu;
+            IPopup menu = Gui.Windows.ContextMenu;
 
-            if (contextMenu != null && contextMenu.Opened)
+            if (menu != null && menu.Opened)
             {
-                Gui.Windows.ContextMenu = null;
-                contextMenu.Opened = false;
-
-                foreach (var entry in contextMenu.Entries)
-                {
-                    if (entry.IsInside(Gui.Pointer.X, Gui.Pointer.Y))
-                    {
-                        // GEN3-GAP(null-deref): invoking a null delegate halts the kernel.
-                        if (entry.Click != null)
-                        {
-                            entry.Click();
-                        }
-                        return;
-                    }
-                }
+                menu.TakeClick(Gui.Pointer.X, Gui.Pointer.Y);
             }
         }
 
@@ -342,41 +329,29 @@ namespace Aura.UI.Components
         {
         }
 
+        /// <summary>
+        /// The right button went down on the component: the menu that is open closes, and the
+        /// component's own, when it has one, opens there.
+        /// </summary>
         public virtual void HandleRightClick()
         {
-            RightClick contextMenu = Gui.Windows.ContextMenu;
+            IPopup open = Gui.Windows.ContextMenu;
 
-            if (contextMenu != null && contextMenu.Opened)
+            if (open != null && open.Opened)
             {
-                contextMenu.Opened = false;
-                Gui.Windows.ContextMenu = null;
+                open.Close();
             }
 
-            if (RightClick != null)
+            if (ContextMenu != null)
             {
-                if (Gui.Pointer.Y + RightClick.Height >= Gui.ScreenHeight)
-                {
-                    RightClick.Y = Gui.Pointer.Y - RightClick.Height;
-                }
-                else
-                {
-                    RightClick.Y = Gui.Pointer.Y;
-                }
-
-                if (Gui.Pointer.X + RightClick.Width >= Gui.ScreenWidth)
-                {
-                    RightClick.X = Gui.Pointer.X - RightClick.Width;
-                }
-                else
-                {
-                    RightClick.X = Gui.Pointer.X;
-                }
-
-                RightClick.Opened = true;
-                Gui.Windows.ContextMenu = RightClick;
-                Gui.Windows.BringToFront(RightClick);
+                ContextMenu.OpenAt(Gui.Pointer.X, Gui.Pointer.Y);
             }
         }
+
+        /// <summary>
+        /// Whether a click on the component does something: the window manager outlines those that do in its Debug.
+        /// </summary>
+        public virtual bool IsClickable => false;
 
         public bool IsInside(int x, int y)
         {
@@ -402,7 +377,7 @@ namespace Aura.UI.Components
 
             int deltaWidth = width - Width;
 
-            _rectangle = new Rectangle(Y, X, Y + height, X + width);
+            _bounds = new Bounds(Y, X, Y + height, X + width);
             _buffer = null;
             _cacheBuffer = null;
 
@@ -422,7 +397,7 @@ namespace Aura.UI.Components
         /// <summary>
         /// Gives the component a new size and blank buffers, without the window limits of Resize and
         /// without moving the children. For the screen-sized components after a resolution change,
-        /// and the controls a layout stretches.
+        /// and the components a layout stretches.
         /// </summary>
         public virtual void SetSize(int width, int height)
         {
@@ -430,7 +405,7 @@ namespace Aura.UI.Components
             _buffer = null;
             _cacheBuffer = null;
 
-            _rectangle = new Rectangle(Y, X, Y + height, X + width);
+            _bounds = new Bounds(Y, X, Y + height, X + width);
 
             ComputeAbsoluteCoordinates();
             MarkDirty();
@@ -476,15 +451,15 @@ namespace Aura.UI.Components
             Children.Add(child);
         }
 
-        public Rectangle GetRectangle()
+        public Bounds GetBounds()
         {
-            return _rectangle;
+            return _bounds;
         }
 
-        public Rectangle GetAbsoluteRectangle()
+        public Bounds GetAbsoluteBounds()
         {
-            Rectangle rectangle = new Rectangle(AbsoluteY, AbsoluteX, AbsoluteY + Height, AbsoluteX + Width);
-            return rectangle;
+            Bounds bounds = new Bounds(AbsoluteY, AbsoluteX, AbsoluteY + Height, AbsoluteX + Width);
+            return bounds;
         }
 
         /// <summary>

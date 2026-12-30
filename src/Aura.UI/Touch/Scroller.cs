@@ -8,7 +8,7 @@ using System.Diagnostics;
 namespace Aura.UI.Touch
 {
     /// <summary>
-    /// The finger that scrolls, for all that scrolls under one: a list, a text, a whole column. It
+    /// The finger that scrolls, for all that scrolls under one: a list, a text, a watch's whole screen. It
     /// says how many pixels to go, and goes on after a finger that was moving when it lifted,
     /// slower and slower. How far a finger moves before it scrolls is its owner's to look at, who
     /// knows what else a press can become.
@@ -56,7 +56,7 @@ namespace Aura.UI.Touch
             _lastY = y;
 
             long elapsed = now - _speedTime;
-            TouchStyle style = TouchSkin.Style;
+            Style style = Theme.Style;
             if (elapsed >= style.SpeedMilliseconds)
             {
                 _speed = Math.Clamp((_speedY - y) * 1000f / elapsed, -style.MaxSpeed, style.MaxSpeed);
@@ -70,7 +70,7 @@ namespace Aura.UI.Touch
         /// <summary>The finger that scrolled lifted. One that rested before it did throws nothing.</summary>
         public void Lift(long now)
         {
-            if (now - _speedTime > TouchSkin.Style.RestMilliseconds)
+            if (now - _speedTime > Theme.Style.RestMilliseconds)
             {
                 _speed = 0f;
             }
@@ -83,7 +83,7 @@ namespace Aura.UI.Touch
         /// <returns>How many pixels to scroll. The owner that is at its end calls <see cref="Stop"/>.</returns>
         public int Glide(long now)
         {
-            TouchStyle style = TouchSkin.Style;
+            Style style = Theme.Style;
             long elapsed = Math.Min(now - _glideTime, style.MaxStepMilliseconds);
             if (_speed == 0f || elapsed <= 0)
             {

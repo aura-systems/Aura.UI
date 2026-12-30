@@ -36,7 +36,7 @@
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENSE.md" Pack="true" PackagePath="/" />
-    <None Include="Parser/LICENSE.md" Pack="true" PackagePath="/licenses/NanoXML/" />
+    <None Include="Xml/LICENSE.md" Pack="true" PackagePath="/licenses/NanoXML/" />
   </ItemGroup>
 
   <ItemGroup>

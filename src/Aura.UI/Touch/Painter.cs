@@ -4,7 +4,8 @@
 
 using System;
 using System.Drawing;
-using Aura.UI.Skin;
+using Aura.UI.Drawing;
+using Aura.UI.Skins;
 using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Graphics.Fonts;
 

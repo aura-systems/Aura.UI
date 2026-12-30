@@ -8,12 +8,6 @@ using System;
 
 namespace Aura.UI.Layout
 {
-    public enum Orientation
-    {
-        Vertical,
-        Horizontal
-    }
-
     /// <summary>
     /// Places its elements one after the other, top to bottom or left to right, Spacing pixels apart.
     /// An element sized "*" on that axis takes the space the others leave (shared between several).

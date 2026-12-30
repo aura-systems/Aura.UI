@@ -5,6 +5,7 @@
 using System;
 using System.Drawing;
 using Aura.UI.Components;
+using Aura.UI.Input;
 
 namespace Aura.UI.Touch
 {
@@ -18,7 +19,7 @@ namespace Aura.UI.Touch
     /// same item, so a finger that slides off cancels it.
     /// </para>
     /// <para>
-    /// What holds others (a <see cref="TouchColumn"/>, a <see cref="Dialog"/>, a
+    /// What holds others (a watch's view, a <see cref="Dialog"/>, a
     /// <see cref="ButtonRow"/>) paints them on its own canvas and follows the finger for them:
     /// they then have no canvas, and tell their holder when they changed.
     /// </para>
@@ -56,17 +57,17 @@ namespace Aura.UI.Touch
         /// <summary>Where the component's top is in what holds it, which sets it when it places what it holds.</summary>
         internal int Top { get; set; }
 
-        /// <summary>The component's height, once measured. In a column, one of no height takes no place.</summary>
+        /// <summary>The component's height, once measured. On a watch, one of no height takes no place.</summary>
         public int MeasuredHeight { get; protected set; }
 
-        /// <summary>The space a column leaves above the component.</summary>
+        /// <summary>The space a watch leaves above the component.</summary>
         internal virtual int GapAbove => 14;
 
         /// <summary>On its own canvas, how wide what the component paints is, in the canvas's middle.</summary>
         protected virtual int PaintedWidth => Width;
 
         /// <summary>How the components are arranged.</summary>
-        protected static TouchStyle Style => TouchSkin.Style;
+        protected static Style Style => Theme.Style;
 
         protected TouchComponent(int x, int y, int width, int height) : base(x, y, width, height)
         {

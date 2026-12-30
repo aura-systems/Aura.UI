@@ -3,6 +3,7 @@
 #nullable enable
 
 using System;
+using Aura.UI.Input;
 
 namespace Aura.UI.Touch
 {
@@ -10,7 +11,7 @@ namespace Aura.UI.Touch
     /// A touch component that scrolls what it holds inside a frame of its own, on a phone's screen:
     /// a finger that moves along it drags what it shows, which goes on a little after the finger
     /// lifts. A press and a release on the same item are a tap, as everywhere, and a finger that
-    /// stays is a hold. In a column nothing scrolls on its own: the column does, and the component
+    /// stays is a hold. On a watch nothing scrolls on its own: the view does, and the component
     /// is as high as what it holds.
     /// </summary>
     public abstract class ScrollingComponent : TouchComponent
@@ -106,11 +107,11 @@ namespace Aura.UI.Touch
                 return;
             }
 
-            painter.DrawFrame(TouchSkin.GetFrame("list.mask"), 0, 0, Width, Height);
+            painter.DrawFrame(Theme.GetFrame("list.mask"), 0, 0, Width, Height);
             int rail = Height - (ThumbInset * 2);
             int height = Math.Max(MinThumbHeight, (int)((long)rail * Height / (Height + scrollable)));
             int top = ThumbInset + (int)((long)(rail - height) * Offset / scrollable);
-            painter.DrawFrame(TouchSkin.GetFrame("rail.vertical.thumb"), Width - ThumbInset - ThumbWidth, top, ThumbWidth, height);
+            painter.DrawFrame(Theme.GetFrame("rail.vertical.thumb"), Width - ThumbInset - ThumbWidth, top, ThumbWidth, height);
         }
 
         /// <summary>What the component holds changed: a finger that is down keeps the item at its place, unless it is gone.</summary>

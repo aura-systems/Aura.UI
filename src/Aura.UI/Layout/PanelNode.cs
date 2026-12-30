@@ -10,14 +10,14 @@ using Aura.UI.Components;
 namespace Aura.UI.Layout
 {
     /// <summary>
-    /// A stack drawn on a Panel (a colored background, with or without borders) that fills the
+    /// A stack drawn on a component (the desktop's Panel, a colored background) that fills the
     /// stack's space: a toolbar. The panel is drawn before the elements on it.
     /// </summary>
     public class PanelNode : StackNode
     {
-        public readonly Panel Background;
+        public readonly Component Background;
 
-        public PanelNode(Panel background)
+        public PanelNode(Component background)
         {
             Background = background;
         }
