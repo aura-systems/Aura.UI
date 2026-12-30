@@ -21,8 +21,9 @@ namespace Aura.UI.Touch
     /// text the field held before (Back, a tap elsewhere).
     /// </para>
     /// <para>
-    /// A watch has no keyboard: a field shows what code gave it, and one that holds an address, a
-    /// time, a date or a length of time has keys of its own under it (<see cref="Keys"/>).
+    /// A watch has no keyboard: a field shows what code gave it. One that holds an address has keys
+    /// of its own under it, and one that holds a time, a date or a length of time is a picker, whose
+    /// numbers the wheel and the finger turn (<see cref="Keys"/>).
     /// </para>
     /// </summary>
     public sealed partial class TextField : TouchComponent
@@ -56,6 +57,7 @@ namespace Aura.UI.Touch
                     _bodyText.Text = text;
                     _smallText.Text = text;
                     _selected = false;
+                    StartPicker();
                     MarkDirty();
                 }
             }
@@ -63,7 +65,9 @@ namespace Aura.UI.Touch
 
         /// <summary>
         /// What the field holds when it is an address, a time, a date or a length of time: a watch
-        /// then has keys for it under the field.
+        /// then has keys for the first under the field, and has the numbers of the others picked. A
+        /// picker starts on the numbers of the field's text, or on those of its hint when it has no
+        /// text, and what it shows is the text once the dialog is accepted, turned or not.
         /// </summary>
         public FieldKeys Keys
         {
@@ -73,13 +77,18 @@ namespace Aura.UI.Touch
                 if (value != _keys)
                 {
                     _keys = value;
+                    Picker = Style.IsWatch && Picker.Picks(value) ? new Picker(value, TakePicked) : null;
+                    StartPicker();
                     MarkDirty();
                 }
             }
         }
 
         /// <summary>Whether the field has keys under it.</summary>
-        internal bool HasKeys => Style.IsWatch && _keys != FieldKeys.None;
+        internal bool HasKeys => Style.IsWatch && _keys == FieldKeys.Address;
+
+        /// <summary>On a watch, the numbers of the field when it holds some to pick, null otherwise.</summary>
+        internal Picker? Picker { get; private set; }
 
         /// <summary>What the field says, dimmed, while it holds nothing: what it is for.</summary>
         public string Hint
@@ -90,6 +99,11 @@ namespace Aura.UI.Touch
                 if (value != _hint)
                 {
                     _hint = value;
+                    if (_text.Length == 0)
+                    {
+                        StartPicker();
+                    }
+
                     MarkDirty();
                 }
             }
@@ -131,7 +145,7 @@ namespace Aura.UI.Touch
 
         public override void Measure(int width)
         {
-            MeasuredHeight = HasKeys ? WatchHeight + KeysGap + Keypad.Height : Height;
+            MeasuredHeight = Picker is not null ? Picker.Height : HasKeys ? WatchHeight + KeysGap + Keypad.Height : Height;
         }
 
         public override void Paint(Painter painter, int top)
@@ -149,20 +163,25 @@ namespace Aura.UI.Touch
         {
             if (Style.IsWatch)
             {
-                return HasKeys ? Keypad.KeyAt(painter, top + WatchHeight + KeysGap, x, y) : NoItem;
+                return Picker is not null ? Picker.ItemAt(painter, top, x, y)
+                    : HasKeys ? Keypad.KeyAt(painter, top + WatchHeight + KeysGap, x, y)
+                    : NoItem;
             }
 
             int left = painter.CenterX - (painter.MaxWidth / 2);
             return y >= top && y < top + Height && x >= left && x < left + painter.MaxWidth ? 0 : NoItem;
         }
 
-        /// <summary>On a watch, the finger lifted on a key. On a phone, on the field: the editing starts with the whole text selected, or goes on with the caret at its end.</summary>
+        /// <summary>On a watch, the finger lifted on a number or on a key. On a phone, on the field: the editing starts with the whole text selected, or goes on with the caret at its end.</summary>
         public override void Tap(int item)
         {
-            if (Style.IsWatch)
+            if (Picker is not null)
             {
-                char key = Keypad.CharacterOf(item, KeyedText.SeparatorOf(_keys));
-                Text = key == Keypad.Erase ? KeyedText.Erase(_text, _keys) : KeyedText.Add(_text, key, _keys);
+                Picker.Tap(item);
+            }
+            else if (Style.IsWatch)
+            {
+                Text = Keypad.Type(_text, item);
             }
             else if (!_editing)
             {
@@ -179,7 +198,7 @@ namespace Aura.UI.Touch
         /// <summary>A finger that stays on the key that takes a character away takes them all.</summary>
         public override bool CanHold(int item)
         {
-            return HasKeys && Keypad.CharacterOf(item, KeyedText.SeparatorOf(_keys)) == Keypad.Erase;
+            return HasKeys && Keypad.Erases(item);
         }
 
         public override void Hold(int item)
@@ -194,6 +213,22 @@ namespace Aura.UI.Touch
             {
                 Text = _before;
                 IsEditing = false;
+            }
+        }
+
+        /// <summary>On a watch, the picker starts again on what the field holds, or on its hint when it holds nothing.</summary>
+        internal void StartPicker()
+        {
+            Picker?.Start(_text.Length > 0 ? _text : _hint);
+        }
+
+        /// <summary>On a watch, what the picker shows is what the field holds.</summary>
+        internal void TakePicked()
+        {
+            if (Picker is not null)
+            {
+                _text = Picker.Text;
+                MarkDirty();
             }
         }
 

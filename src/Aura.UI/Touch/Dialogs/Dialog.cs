@@ -13,7 +13,8 @@ namespace Aura.UI.Touch
     /// asks; the first, which every dialog has, leaves it. Either closes the dialog.
     /// <para>
     /// On a phone it is a card over the screen. On a watch it has
-    /// the whole panel, and is a column as the screen's is: a long text scrolls.
+    /// the whole panel, and is a column as the screen's is: a long text scrolls. One whose field has
+    /// its numbers picked has no text under its title there, which leaves the panel to them.
     /// </para>
     /// </summary>
     public sealed class Dialog : TouchComponent
@@ -31,7 +32,7 @@ namespace Aura.UI.Touch
         private readonly bool _goesOn;
 
         /// <summary>What the dialog is made of, top to bottom.</summary>
-        internal List<TouchComponent> Parts { get; } = [];
+        private List<TouchComponent> Parts { get; } = [];
 
         /// <summary>On a watch, how far the dialog is scrolled.</summary>
         internal int Scroll { get; set; }
@@ -42,10 +43,10 @@ namespace Aura.UI.Touch
         /// <summary>Called when the dialog is left by either button, before what the button is for.</summary>
         public Action? Closing { get; set; }
 
-        /// <summary>Called once the dialog is closed by the button that goes on, or by Enter in its field.</summary>
+        /// <summary>Called once the dialog is closed by the button that goes on, by Enter in its field, or by the wheel of a watch.</summary>
         public Action? Accepted { get; set; }
 
-        /// <summary>What the dialog says under its title. The card takes the height of its text.</summary>
+        /// <summary>What the dialog says under its title. A phone's card takes the height of its text.</summary>
         public string Message
         {
             get => _message.Text;
@@ -85,6 +86,31 @@ namespace Aura.UI.Touch
         public void Cancel()
         {
             Closing?.Invoke();
+        }
+
+        /// <summary>
+        /// On a watch, the wheel was pressed: it goes to the next number of the field, and past the
+        /// last one goes on with what the dialog asks, as at once when the field is typed on keys. A
+        /// dialog with no field is a question, which only its buttons answer.
+        /// </summary>
+        internal void GoToNext()
+        {
+            if (Field is not null && Field.Picker?.SelectNext() != true)
+            {
+                Accept();
+            }
+        }
+
+        /// <summary>On a watch, adds what the dialog shows, top to bottom.</summary>
+        internal void Collect(List<TouchComponent> into)
+        {
+            for (int i = 0; i < Parts.Count; i++)
+            {
+                if (Field?.Picker is null || !ReferenceEquals(Parts[i], _message))
+                {
+                    into.Add(Parts[i]);
+                }
+            }
         }
 
         /// <summary>The keys first, for the field.</summary>
@@ -131,6 +157,7 @@ namespace Aura.UI.Touch
         {
             if (_goesOn)
             {
+                Field?.TakePicked();
                 Closing?.Invoke();
                 Accepted?.Invoke();
             }

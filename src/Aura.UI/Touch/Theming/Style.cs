@@ -38,6 +38,9 @@ namespace Aura.UI.Touch
         /// <summary>The font of a time that is looked at (a timer, a stopwatch).</summary>
         public Font Large { get; }
 
+        /// <summary>The font of the numbers a watch has picked: the body's own on a phone, where they are typed.</summary>
+        public Font Numbers { get; private init; }
+
         /// <summary>What ends a text that was cut.</summary>
         public string Ellipsis { get; private init; } = "...";
 
@@ -76,6 +79,7 @@ namespace Aura.UI.Touch
         {
             Body = body;
             Small = body;
+            Numbers = body;
             Large = large;
         }
 
@@ -96,9 +100,10 @@ namespace Aura.UI.Touch
 
         /// <summary>
         /// The style of a watch's round panel, some 400 pixels wide: a column, with the body in the
-        /// size a phone writes in, and a smaller one for what says less.
+        /// size a phone writes in, a smaller one for what says less, and a larger one for the numbers
+        /// that are picked.
         /// </summary>
-        /// <param name="font">The font the three sizes are made of. A bitmap font has one size, which all three take.</param>
+        /// <param name="font">The font the sizes are made of. A bitmap font has one size, which all of them take.</param>
         /// <param name="noTextNote">What a text area with no text says, where a phone has a keyboard to write one with.</param>
         public static Style ForWatch(Font font, string noTextNote)
         {
@@ -108,6 +113,7 @@ namespace Aura.UI.Touch
                 IsWatch = true,
                 NoTextNote = noTextNote,
                 Small = outline is null ? font : new OutlineFont(outline.TrueType, 30, 26, 21),
+                Numbers = outline is null ? font : new OutlineFont(outline.TrueType, 56, 48, 39),
                 Ellipsis = outline is not null && outline.TrueType.HasGlyph('\u2026') ? "\u2026" : "...",
                 DragDistance = 12,
                 MaxSpeed = 3500,

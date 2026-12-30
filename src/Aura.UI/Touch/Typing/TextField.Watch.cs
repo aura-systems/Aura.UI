@@ -7,7 +7,7 @@ using Cosmos.Kernel.System.Graphics.Fonts;
 
 namespace Aura.UI.Touch
 {
-    /// <summary>The field on a watch: outlined in the accent, with its keys under it.</summary>
+    /// <summary>The field on a watch: outlined in the accent, with its keys under it, or the numbers it has picked in its place.</summary>
     public sealed partial class TextField
     {
         private const int WatchHeight = 60;
@@ -23,6 +23,12 @@ namespace Aura.UI.Touch
 
         private void PaintOnWatch(Painter painter, int top)
         {
+            if (Picker is not null)
+            {
+                Picker.Paint(painter, top, PressedItem);
+                return;
+            }
+
             ThemeColors colors = Theme.Colors;
             Accent accent = Theme.Accent;
             int width = Math.Min(painter.WidthAt(top, WatchHeight), MaxWatchWidth);
@@ -50,7 +56,7 @@ namespace Aura.UI.Touch
             painter.Canvas.DrawFilledRectangle(accent.PressedColor, textLeft + text.WidthFor(room) + CaretGap, textTop + 2, CaretWidth, font.Height - 4);
             if (HasKeys)
             {
-                Keypad.Paint(painter, top + WatchHeight + KeysGap, PressedItem, KeyedText.SeparatorOf(_keys));
+                Keypad.Paint(painter, top + WatchHeight + KeysGap, PressedItem);
             }
         }
     }
