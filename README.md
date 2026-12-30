@@ -21,9 +21,9 @@ Every kernel starts with `Gui.Initialize`, in `Aura.UI`. After that:
 | the screens of a phone or a watch, for a finger | `Aura.UI.Touch` and `Aura.UI.Screens` | the host's own |
 | a desktop with windows, for a mouse | `Aura.UI.Desktop` | Suave, in the kit |
 
-![The same kit under three systems. A phone's shell shows its screens with a PhoneView and a watch's with a WatchView, over the same layout files, touch components and theme. A desktop creates the components of Aura.UI.Desktop itself, with the Suave skin. All three stand on Gui.Initialize and the shared folders, and those on Cosmos.](docs/images/architecture.svg)
+![The layers of the kit, under PegasiOS, GlieseOS and a desktop](docs/images/architecture.svg)
 
-The desktop's column names no system: AuraOS has not been moved onto the kit yet.
+In grey, what is not in the kit. No system uses the desktop part yet: AuraOS has not been moved onto it.
 
 A folder of `src/Aura.UI/` is a namespace. The folders inside one only sort its files: there is one `Aura.UI.Touch` to import, whatever the component.
 
