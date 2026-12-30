@@ -9,7 +9,7 @@ The UI kit of the Cosmos gen3 systems around [AuraOS](https://github.com/aura-sy
 - [A phone or a watch](#a-phone-or-a-watch)
 - [A desktop](#a-desktop)
 - [Fonts](#fonts)
-- [Known limits](#known-limits), [Checked](#checked), [Credits and licenses](#credits-and-licenses)
+- [Known limits](#known-limits), [Credits and licenses](#credits-and-licenses)
 
 ## Which part to use
 
@@ -237,16 +237,6 @@ Gui.Initialize(screen, new OutlineFont(openSans, 38, 32, 26));   // 38 px glyphs
 - The state is static (`Gui`, `Component.Components`): one interface per kernel.
 - Outside `Touch/` and `Screens/`, the code is not annotated for nullable reference types.
 - No test project yet.
-
-## Checked
-
-In the PinePhone virtual machine, on PegasiOS: the Suave skin and the icons load from the embedded resources; `Button`, `Checkbox`, `Slider`, `ListBox`, `DropDown` and `TextBox` draw; a click reaches the button and the check box, a drag moves the slider, the drop-down opens, and keys typed on the virtual keyboard land in the focused text box. `Window`, `Surface`, a `ContextMenu` on a right click and `GridNode` were played on Linux only, by a program that clicks and types at random. Closing or minimizing a window and the clipboard shortcuts were compiled and not exercised.
-
-The touch components run in PegasiOS's shell and in its apps, and are checked there, in the same virtual machine: its scenarios tap the buttons, drag and throw a list of 1100 rows, mark rows, tap the commands of a bar, answer the dialogs, type a name on the keyboard and install an app, whose button fills as the install goes, turn switches on and off, pick a color of a grid of swatches, tap the rows of a card that have a `Click`, and open a text area, type in it with the keys of both keyboards and hide its keyboard.
-
-PegasiOS draws them in an `OutlineFont` (Open Sans at 38 pixels, in the lines of Cosmos's 16x32 font), with which its screens keep their layout. GlieseOS draws them in the same font on a round panel of 408 pixels, in a virtual machine: its lists, cards, switches, swatches, commands, dialogs and number keys, for the layout files the phone has.
-
-On PegasiOS a text area's lines were cut, and a tap inside a word and the Down key put the caret, where a computation from the font's advances said, character for character.
 
 ## Credits and licenses
 
