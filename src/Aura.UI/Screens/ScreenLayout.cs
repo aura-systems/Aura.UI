@@ -276,7 +276,7 @@ namespace Aura.UI.Screens
         {
             // On a watch, one with keys opens on them, at its end: the view goes no further than there is to show.
             dialog.Scroll = dialog.Field is { HasKeys: true } ? int.MaxValue : 0;
-            dialog.Field?.StartPicker();
+            dialog.Field?.Start();
             OpenDialog = dialog;
             IsChanged = true;
         }

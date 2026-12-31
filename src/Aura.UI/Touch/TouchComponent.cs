@@ -105,6 +105,15 @@ namespace Aura.UI.Touch
         }
 
         /// <summary>
+        /// On a watch, whether a finger that went down on that item can slide to another one, which
+        /// is then the one it taps, where it would scroll the screen from any other item.
+        /// </summary>
+        internal virtual bool Slides(int item)
+        {
+            return false;
+        }
+
+        /// <summary>
         /// The component is held by another, which paints it and follows the finger for it: the
         /// window manager has nothing to do with it.
         /// </summary>

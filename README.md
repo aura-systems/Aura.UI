@@ -116,7 +116,7 @@ Both are used the same way: `Show(screen)`, `Update()` once a pass, `HasChanged(
 | `Show` of another screen | frees the one it showed: a host that keeps several screens open makes a view for each | leaves the one it showed as it is, and it can be shown again: one view does for the whole watch |
 | Back | the host calls `TakeBack()`: false means nothing took it, and the screen is to be left | the finger pulls the screen aside. `screen.LeaveRequested` says it is to be left |
 | A dialog | over the screen, which is dimmed | the whole panel |
-| Typing | the keyboard comes at the bottom, and the components move above it | an address is typed on a small keypad, and the numbers of a time, of a date or of a length of time are picked. A text is read only |
+| Typing | the keyboard comes at the bottom, and the components move above it | an address is typed on a small keypad, a password on a small keyboard, and the numbers of a time, of a date or of a length of time are picked. A text is read only |
 | The wheel | not used | it is the watch's crown: it scrolls, and turns the number that is outlined where some are picked. Pressed, it goes to the next number, and past the last accepts the dialog |
 | `Stepped` | it has none | called when the screen scrolled by a step, or a number that is picked went to another, by the finger or by the wheel: a host whose device vibrates does so there |
 
@@ -147,7 +147,7 @@ An element of a layout file and its class have the same name.
 | `ListBox`, `ListRow` | a list a finger scrolls and throws. A row has a title, and may have a picture, a note and a detail. A tap selects, a finger that stays is a hold, and rows can be marked |
 | `Swatches` | a grid of colors a finger picks one of |
 | `Dialog` | a question asked over a screen, which can hold a `TextField`, or a `Button` for each way to go on |
-| `TextField` | one line of text. `Keys` says it holds an address, a time, a date or a length of time: a watch has keys for the first, and has the numbers of the others picked, starting on the field's text or on its hint |
+| `TextField` | one line of text. `Keys` says it holds an address, a password, a time, a date or a length of time: a watch has keys for the first two, and has the numbers of the others picked, starting on the field's text or on its hint |
 | `TextArea` | a text of many lines: a tap puts the caret where it lands |
 | `Keyboard` | the keyboard on the screen, which types through `KeyboardInput` as one that is plugged in does |
 

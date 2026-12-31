@@ -21,7 +21,8 @@ namespace Aura.UI.Screens
     /// <item>the time is at the top of the column, over the screen's title;</item>
     /// <item>Back is the screen pulled aside, from the panel's left edge to the right;</item>
     /// <item>a tap is a press and a release at the same place, however long the finger stays,
-    /// but on what answers a finger that stays: there it is a hold after half a second;</item>
+    /// but on what answers a finger that stays: there it is a hold after half a second. On a
+    /// keyboard the finger slides from a key to another, and taps the one it lifts from;</item>
     /// <item>the wheel (<see cref="PointerManager.Wheel"/>), which is the watch's crown, scrolls the
     /// column. In a dialog that has numbers picked it turns the one outlined, and pressed it goes to
     /// the next, then on with what the dialog asks.</item>
@@ -40,6 +41,9 @@ namespace Aura.UI.Screens
 
         /// <summary>The space above and under what a dialog holds, which sits in the middle when it is shorter than the panel.</summary>
         private const int DialogPadding = 44;
+
+        /// <summary>The same for a dialog that has a keyboard, which is all on the panel.</summary>
+        private const int KeyboardPadding = 30;
 
         /// <summary>A pull starts this close to the panel's left edge, and leaves the screen once it is this long.</summary>
         private const int EdgeWidth = 48;
@@ -306,7 +310,8 @@ namespace Aura.UI.Screens
             screen.Collect(_shown);
 
             bool dialog = screen.OpenDialog is not null;
-            int y = dialog ? DialogPadding : TopPadding;
+            int dialogPadding = screen.OpenDialog?.Field?.Keyboard is null ? DialogPadding : KeyboardPadding;
+            int y = dialog ? dialogPadding : TopPadding;
             bool first = true;
             ListBox? asked = null;
             for (int i = 0; i < _shown.Count; i++)
@@ -331,7 +336,7 @@ namespace Aura.UI.Screens
                 }
             }
 
-            _contentHeight = y + (dialog ? DialogPadding : BottomPadding);
+            _contentHeight = y + (dialog ? dialogPadding : BottomPadding);
 
             // A screen whose last component is clear of the bottom of the circle as it is does not scroll.
             bool rests = !dialog && y <= _size - RestMargin;
@@ -445,6 +450,12 @@ namespace Aura.UI.Screens
 
         private void Track(ScreenLayout screen, int x, int y, long now)
         {
+            if (!_held && _pressed is TouchComponent sliding && sliding.Slides(_pressedItem))
+            {
+                Slide(screen, sliding, x, y, now);
+                return;
+            }
+
             int across = x - _pressX;
             int down = y - _pressY;
             Style style = Theme.Style;
@@ -491,6 +502,27 @@ namespace Aura.UI.Screens
             }
         }
 
+        /// <summary>The finger is on the keys of a component: the one under it is the one it types once it lifts, none between two of them.</summary>
+        private void Slide(ScreenLayout screen, TouchComponent keys, int x, int y, long now)
+        {
+            _pressX = x;
+            _pressY = y;
+            int item = keys.ItemAt(_painter, _offset + keys.Top - screen.Scroll, x, y);
+            if (item != _pressedItem)
+            {
+                _pressedItem = item;
+                _pressTime = now;
+                keys.PressedItem = item;
+                MarkDirty();
+            }
+            else if (item != TouchComponent.NoItem && keys.CanHold(item) && now - _pressTime >= Theme.Style.HoldMilliseconds)
+            {
+                _held = true;
+                ClearPressed();
+                keys.Hold(item);
+            }
+        }
+
         private void Release(ScreenLayout screen, long now)
         {
             TouchComponent? pressed = _pressed;
@@ -521,7 +553,7 @@ namespace Aura.UI.Screens
                     screen.Leave();
                 }
             }
-            else if (tapped)
+            else if (tapped && item != TouchComponent.NoItem)
             {
                 pressed?.Tap(item);
             }

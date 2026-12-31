@@ -4,6 +4,7 @@
 
 using System;
 using Aura.UI.Input;
+using Cosmos.Kernel.System.Graphics.Fonts;
 using Cosmos.Kernel.System.Input;
 
 namespace Aura.UI.Touch
@@ -21,7 +22,7 @@ namespace Aura.UI.Touch
     /// text the field held before (Back, a tap elsewhere).
     /// </para>
     /// <para>
-    /// A watch has no keyboard: a field shows what code gave it. One that holds an address has keys
+    /// On a watch a field shows what code gave it. One that holds an address or a password has keys
     /// of its own under it, and one that holds a time, a date or a length of time is a picker, whose
     /// numbers the wheel and the finger turn (<see cref="Keys"/>).
     /// </para>
@@ -64,8 +65,8 @@ namespace Aura.UI.Touch
         }
 
         /// <summary>
-        /// What the field holds when it is an address, a time, a date or a length of time: a watch
-        /// then has keys for the first under the field, and has the numbers of the others picked. A
+        /// What the field holds when it is an address, a password, a time, a date or a length of time:
+        /// a watch then has keys under the field for the first two, and has the numbers of the others picked. A
         /// picker starts on the numbers of the field's text, or on those of its hint when it has no
         /// text, and what it shows is the text once the dialog is accepted, turned or not.
         /// </summary>
@@ -78,14 +79,18 @@ namespace Aura.UI.Touch
                 {
                     _keys = value;
                     Picker = Style.IsWatch && Picker.Picks(value) ? new Picker(value, TakePicked) : null;
+                    Keyboard = Style.IsWatch && value == FieldKeys.Password ? new SmallKeyboard() : null;
                     StartPicker();
                     MarkDirty();
                 }
             }
         }
 
-        /// <summary>Whether the field has keys under it.</summary>
+        /// <summary>Whether the field has the keys of an address under it.</summary>
         internal bool HasKeys => Style.IsWatch && _keys == FieldKeys.Address;
+
+        /// <summary>On a watch, the keyboard under a field that holds a password, null for any other.</summary>
+        internal SmallKeyboard? Keyboard { get; private set; }
 
         /// <summary>On a watch, the numbers of the field when it holds some to pick, null otherwise.</summary>
         internal Picker? Picker { get; private set; }
@@ -99,6 +104,7 @@ namespace Aura.UI.Touch
                 if (value != _hint)
                 {
                     _hint = value;
+                    _hintText.Text = value;
                     if (_text.Length == 0)
                     {
                         StartPicker();
@@ -145,7 +151,10 @@ namespace Aura.UI.Touch
 
         public override void Measure(int width)
         {
-            MeasuredHeight = Picker is not null ? Picker.Height : HasKeys ? WatchHeight + KeysGap + Keypad.Height : Height;
+            MeasuredHeight = Picker is not null ? Picker.Height
+                : Keyboard is not null ? KeyboardTop + SmallKeyboard.Height
+                : HasKeys ? WatchHeight + KeysGap + Keypad.Height
+                : Height;
         }
 
         public override void Paint(Painter painter, int top)
@@ -164,6 +173,7 @@ namespace Aura.UI.Touch
             if (Style.IsWatch)
             {
                 return Picker is not null ? Picker.ItemAt(painter, top, x, y)
+                    : Keyboard is not null ? Keyboard.KeyAt(painter, top + KeyboardTop, x, y)
                     : HasKeys ? Keypad.KeyAt(painter, top + WatchHeight + KeysGap, x, y)
                     : NoItem;
             }
@@ -178,6 +188,12 @@ namespace Aura.UI.Touch
             if (Picker is not null)
             {
                 Picker.Tap(item);
+            }
+            else if (Keyboard is not null)
+            {
+                // A key that types nothing changes the keys.
+                Text = Keyboard.Type(_text, item);
+                MarkDirty();
             }
             else if (Style.IsWatch)
             {
@@ -198,7 +214,12 @@ namespace Aura.UI.Touch
         /// <summary>A finger that stays on the key that takes a character away takes them all.</summary>
         public override bool CanHold(int item)
         {
-            return HasKeys && Keypad.Erases(item);
+            return Keyboard is not null ? Keyboard.Erases(item) : HasKeys && Keypad.Erases(item);
+        }
+
+        internal override bool Slides(int item)
+        {
+            return Keyboard is not null;
         }
 
         public override void Hold(int item)
@@ -214,6 +235,13 @@ namespace Aura.UI.Touch
                 Text = _before;
                 IsEditing = false;
             }
+        }
+
+        /// <summary>On a watch, the dialog the field is in opened: what it is typed or picked with starts again.</summary>
+        internal void Start()
+        {
+            StartPicker();
+            Keyboard?.Start();
         }
 
         /// <summary>On a watch, the picker starts again on what the field holds, or on its hint when it holds nothing.</summary>
@@ -268,6 +296,20 @@ namespace Aura.UI.Touch
                         break;
                 }
             }
+        }
+
+        /// <summary>The end of a text, as many of its last characters as fit in the room.</summary>
+        private static string EndOf(string text, int room, Font font)
+        {
+            int used = 0;
+            int first = text.Length;
+            while (first > 0 && used + font.GetAdvance(text[first - 1]) <= room)
+            {
+                first--;
+                used += font.GetAdvance(text[first]);
+            }
+
+            return text.Substring(first);
         }
 
         /// <summary>Whether a key's character is one a text holds, as a text area takes it.</summary>
