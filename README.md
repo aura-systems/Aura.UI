@@ -145,7 +145,7 @@ An element of a layout file and its class have the same name.
 | `Card`, `CardRow` | rows that go together, each a title and a value, a tap, or a `Switch` in place of the value |
 | `ListBox`, `ListRow` | a list a finger scrolls and throws. A row has a title, and may have a picture, a note and a detail. A tap selects, a finger that stays is a hold, and rows can be marked |
 | `Swatches` | a grid of colors a finger picks one of |
-| `Dialog` | a question asked over a screen, which can hold a `TextField` |
+| `Dialog` | a question asked over a screen, which can hold a `TextField`, or a `Button` for each way to go on |
 | `TextField` | one line of text. `Keys` says it holds an address, a time, a date or a length of time: a watch has keys for the first, and has the numbers of the others picked, starting on the field's text or on its hint |
 | `TextArea` | a text of many lines: a tap puts the caret where it lands |
 | `Keyboard` | the keyboard on the screen, which types through `KeyboardInput` as one that is plugged in does |

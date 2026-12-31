@@ -10,7 +10,8 @@ namespace Aura.UI.Touch
     /// <summary>
     /// A question a screen asks over everything else it shows: a title, a text, a field to type in
     /// when it asks for one, and one or two buttons. The second button goes on with what the dialog
-    /// asks; the first, which every dialog has, leaves it. Either closes the dialog.
+    /// asks; the first, which every dialog has, leaves it. Either closes the dialog. A question with
+    /// more than one way to go on has a button for each in place of the second, one under the other.
     /// <para>
     /// On a phone it is a card over the screen. On a watch it has
     /// the whole panel, and is a column as the screen's is: a long text scrolls. One whose field has
@@ -59,7 +60,8 @@ namespace Aura.UI.Touch
         /// <param name="accept">What the button that goes on says, null for a dialog that only tells.</param>
         /// <param name="cancel">What the button that leaves the dialog says.</param>
         /// <param name="hasField">Whether the dialog has a field to type in.</param>
-        public Dialog(int width, string title, string? accept, string cancel, bool hasField) : base(0, 0, width, 0)
+        /// <param name="choices">The ways to go on, top to bottom, each with its Click, which the dialog holds from now on. A tap on one closes the dialog, then calls it.</param>
+        public Dialog(int width, string title, string? accept, string cancel, bool hasField, IReadOnlyList<Button>? choices = null) : base(0, 0, width, 0)
         {
             _goesOn = accept is not null;
             Parts.Add(new Heading { Title = title });
@@ -71,6 +73,18 @@ namespace Aura.UI.Touch
                     Enter = Accept
                 };
                 Parts.Add(Field);
+            }
+
+            foreach (Button choice in choices ?? [])
+            {
+                // A watch taps the dialog's parts itself, so the button is what closes the dialog.
+                Action? click = choice.Click;
+                choice.Click = () =>
+                {
+                    Closing?.Invoke();
+                    click?.Invoke();
+                };
+                Parts.Add(choice);
             }
 
             Parts.Add(new DialogButtons(cancel, accept, Cancel, Accept));
