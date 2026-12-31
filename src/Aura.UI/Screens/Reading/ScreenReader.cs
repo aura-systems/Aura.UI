@@ -43,7 +43,8 @@ namespace Aura.UI.Screens
     /// pictures of <see cref="SkinPictures"/>), text (the word under it), onClick.</item>
     /// <item>Dialog, shown over the screen when the app's code opens it: id, title, text, accept
     /// (what the button that goes on says: without it the dialog only tells), cancel (what its
-    /// other button says, "Cancel" by default), onAccept. It can hold one TextField: id.</item>
+    /// other button says, "Cancel" by default), onAccept. It can hold one TextField: id. Or, with
+    /// no accept, one Button for each way to go on: text, onClick, quiet.</item>
     /// <item>TextArea, a text of many lines, which a phone edits: onChange (keys changed the text). It
     /// takes the height a phone's screen has left, above the keyboard while it is shown.</item>
     /// <item>Stack, of Labels and Buttons: orientation ("vertical", the default, or "horizontal"),
@@ -472,10 +473,26 @@ namespace Aura.UI.Screens
                 throw element.Error($"the <Dialog> '{id}' has an onAccept and no accept: it has no button to go on with.");
             }
 
-            LayoutTag? field = OnlyChild(element, "TextField");
-            field?.Allow("id");
+            LayoutTag? field = null;
+            List<Button> choices = [];
+            foreach (LayoutTag child in element.Children())
+            {
+                switch (child.Name)
+                {
+                    case "TextField" when field is null && choices.Count == 0:
+                        child.Allow("id");
+                        field = child;
+                        break;
+                    case "Button" when field is null && accept is null:
+                        child.Allow("text", "onClick", "quiet");
+                        choices.Add(NewButton(child));
+                        break;
+                    default:
+                        throw child.Error($"<{child.Name}> cannot be there in the <Dialog> '{id}': a Dialog holds one TextField, or Buttons when it has no accept.");
+                }
+            }
 
-            Dialog dialog = new(_layout.ContentWidth - (DialogMargin * 2), title, accept, element.Text("cancel") ?? DefaultCancelText, field is not null)
+            Dialog dialog = new(_layout.ContentWidth - (DialogMargin * 2), title, accept, element.Text("cancel") ?? DefaultCancelText, field is not null, choices)
             {
                 Accepted = _layout.Handler(accepted),
                 Message = element.Text("text") ?? string.Empty
