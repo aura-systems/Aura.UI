@@ -121,6 +121,18 @@ namespace Aura.UI.Touch
             }
         }
 
+        /// <summary>Whether one of the numbers went to another since the last call.</summary>
+        public bool TakeStep()
+        {
+            bool stepped = false;
+            for (int i = 0; i < _columns.Length; i++)
+            {
+                stepped |= _columns[i].TakeStep();
+            }
+
+            return stepped;
+        }
+
         /// <summary>A finger went down on an item of the picker.</summary>
         public void Press(int item, int y, long now)
         {

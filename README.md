@@ -118,6 +118,7 @@ Both are used the same way: `Show(screen)`, `Update()` once a pass, `HasChanged(
 | A dialog | over the screen, which is dimmed | the whole panel |
 | Typing | the keyboard comes at the bottom, and the components move above it | an address is typed on a small keypad, and the numbers of a time, of a date or of a length of time are picked. A text is read only |
 | The wheel | not used | it is the watch's crown: it scrolls, and turns the number that is outlined where some are picked. Pressed, it goes to the next number, and past the last accepts the dialog |
+| `Stepped` | it has none | called when the screen scrolled by a step, or a number that is picked went to another, by the finger or by the wheel: a host whose device vibrates does so there |
 
 A `WatchView` is made with the size of the panel and the color around the circle: `new WatchView(0, 0, 408, Color.Black)`. Give the size of the panel to `Parse` too.
 
