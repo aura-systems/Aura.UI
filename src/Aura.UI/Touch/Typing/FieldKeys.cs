@@ -6,7 +6,8 @@ namespace Aura.UI.Touch
 {
     /// <summary>
     /// What a field holds, for a watch to have it typed or picked. A phone has its keyboard for all
-    /// of them.
+    /// of them. The order is the one of the "field-keys" enum the apps are built with
+    /// (apps/sdk/wit/pegasi.wit in GlieseOS): a kind is added at the end.
     /// </summary>
     public enum FieldKeys
     {
@@ -23,6 +24,9 @@ namespace Aura.UI.Touch
         Date,
 
         /// <summary>The minutes and the seconds of a length of time, and its hours before them.</summary>
-        Duration
+        Duration,
+
+        /// <summary>A password: letters, digits and signs, as they are typed. A watch has a small keyboard for it, and a phone's does not start on a capital.</summary>
+        Password
     }
 }

@@ -17,9 +17,16 @@ namespace Aura.UI.Touch
         private const int WatchPadding = 18;
         private const int KeysGap = 8;
 
+        /// <summary>Over a keyboard the field is lower, which leaves room for the four rows and the dialog's buttons on the panel.</summary>
+        private const int TypedHeight = 46;
+        private const int KeyboardTop = TypedHeight + 6;
+
         /// <summary>The text in the two sizes it can have: an address too wide for the field is written smaller, where another text is cut.</summary>
         private readonly FittedText _bodyText = new(string.Empty, Style.Body);
         private readonly FittedText _smallText = new(string.Empty, Style.Small);
+
+        /// <summary>The hint as it fits over a keyboard.</summary>
+        private readonly FittedText _hintText = new(string.Empty, Style.Small);
 
         private void PaintOnWatch(Painter painter, int top)
         {
@@ -29,14 +36,16 @@ namespace Aura.UI.Touch
                 return;
             }
 
+            if (Keyboard is not null)
+            {
+                PaintTyped(painter, top);
+                Keyboard.Paint(painter, top + KeyboardTop, PressedItem);
+                return;
+            }
+
             ThemeColors colors = Theme.Colors;
             Accent accent = Theme.Accent;
-            int width = Math.Min(painter.WidthAt(top, WatchHeight), MaxWatchWidth);
-            int x = painter.CenterX - (width / 2);
-
-            // An outline in the accent: the field is the one the keys go to.
-            painter.FillRounded(x, top, width, WatchHeight, Radius, accent.Color);
-            painter.FillRounded(x + Border, top + Border, width - (Border * 2), WatchHeight - (Border * 2), Radius - Border, colors.Surface);
+            int width = PaintOutline(painter, top, WatchHeight, out int x);
 
             int room = width - (WatchPadding * 2) - CaretGap - CaretWidth;
             bool small = HasKeys && _bodyText.FullWidth > room;
@@ -58,6 +67,38 @@ namespace Aura.UI.Touch
             {
                 Keypad.Paint(painter, top + WatchHeight + KeysGap, PressedItem);
             }
+        }
+
+        /// <summary>The field over a keyboard: the end of what is typed, where the next character goes.</summary>
+        private void PaintTyped(Painter painter, int top)
+        {
+            int width = PaintOutline(painter, top, TypedHeight, out int x);
+            int room = width - (WatchPadding * 2) - CaretGap - CaretWidth;
+            Font font = Style.Small;
+            int textTop = top + ((TypedHeight - font.Height) / 2);
+            int textLeft = x + WatchPadding;
+            string shown = EndOf(_text, room, font);
+            if (shown.Length > 0)
+            {
+                painter.DrawText(shown, font, Theme.Colors.Text, textLeft, textTop);
+            }
+            else
+            {
+                painter.DrawText(_hintText.For(room - CaretGap), font, Theme.Colors.OffText, textLeft + CaretGap + CaretWidth + CaretGap, textTop);
+            }
+
+            painter.Canvas.DrawFilledRectangle(Theme.Accent.PressedColor, textLeft + font.MeasureString(shown) + CaretGap, textTop + 2, CaretWidth, font.Height - 4);
+        }
+
+        /// <summary>The field's shape, outlined in the accent: the field is the one the keys go to.</summary>
+        /// <returns>How wide it is there.</returns>
+        private static int PaintOutline(Painter painter, int top, int height, out int x)
+        {
+            int width = Math.Min(painter.WidthAt(top, height), MaxWatchWidth);
+            x = painter.CenterX - (width / 2);
+            painter.FillRounded(x, top, width, height, Radius, Theme.Accent.Color);
+            painter.FillRounded(x + Border, top + Border, width - (Border * 2), height - (Border * 2), Radius - Border, Theme.Colors.Surface);
+            return width;
         }
     }
 }

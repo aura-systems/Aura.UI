@@ -15,7 +15,8 @@ namespace Aura.UI.Touch
     /// <para>
     /// On a phone it is a card over the screen. On a watch it has
     /// the whole panel, and is a column as the screen's is: a long text scrolls. One whose field has
-    /// its numbers picked has no text under its title there, which leaves the panel to them.
+    /// its numbers picked has no text under its title there, which leaves the panel to them, and one
+    /// whose field has a keyboard has no title either: the field's hint says what is typed.
     /// </para>
     /// </summary>
     public sealed class Dialog : TouchComponent
@@ -120,9 +121,12 @@ namespace Aura.UI.Touch
         {
             for (int i = 0; i < Parts.Count; i++)
             {
-                if (Field?.Picker is null || !ReferenceEquals(Parts[i], _message))
+                TouchComponent part = Parts[i];
+                bool left = Field?.Keyboard is not null ? part is Heading || ReferenceEquals(part, _message)
+                    : Field?.Picker is not null && ReferenceEquals(part, _message);
+                if (!left)
                 {
-                    into.Add(Parts[i]);
+                    into.Add(part);
                 }
             }
         }

@@ -19,7 +19,7 @@ namespace Aura.UI.Touch
         private static readonly string[] s_commands = ["new-folder", "select", "select-all", "sort", "delete", "rename", "cancel", "set-up", "refresh", "save", "add"];
 
         /// <summary>What ends the name of each picture's frame, in the order of <see cref="RowIcon"/> after None.</summary>
-        private static readonly string[] s_rows = ["folder", "file", "document", "music", "picture", "text", "video", "app", "personalization", "time", "network"];
+        private static readonly string[] s_rows = ["folder", "file", "document", "music", "picture", "text", "video", "app", "personalization", "time", "network", "wifi.weak", "wifi.fair", "wifi.strong"];
 
         /// <summary>The picture a command of that name has, null when there is none.</summary>
         public static Frame? OfCommand(string name)

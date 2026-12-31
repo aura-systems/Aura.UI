@@ -47,15 +47,7 @@ namespace Aura.UI.Touch
             string shown;
             if (_editing)
             {
-                int used = 0;
-                int first = _text.Length;
-                while (first > 0 && used + font.GetAdvance(_text[first - 1]) <= room)
-                {
-                    first--;
-                    used += font.GetAdvance(_text[first]);
-                }
-
-                shown = _text.Substring(first);
+                shown = EndOf(_text, room, font);
             }
             else
             {

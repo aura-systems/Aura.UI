@@ -32,6 +32,11 @@ namespace Aura.UI.Touch
         Time,
 
         /// <summary>The globe: the network.</summary>
-        Network
+        Network,
+
+        /// <summary>A WiFi network, by how strong it is heard: a dot under one arc, then two, then all three of them, the last ones dim.</summary>
+        WifiWeak,
+        WifiFair,
+        WifiStrong
     }
 }

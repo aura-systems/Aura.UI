@@ -66,8 +66,8 @@ namespace Aura.UI.Screens
 
             Open = dialog;
 
-            // A name starts with a capital.
-            _keyboard.IsShifted = dialog.Field is { Text.Length: 0 };
+            // A name starts with a capital, a password with what it starts with.
+            _keyboard.IsShifted = dialog.Field is { Text.Length: 0, Keys: not FieldKeys.Password };
             Arrange();
         }
 
