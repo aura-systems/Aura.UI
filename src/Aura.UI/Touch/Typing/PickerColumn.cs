@@ -34,6 +34,9 @@ namespace Aura.UI.Touch
         private int _last;
         private bool _held;
 
+        /// <summary>Whether another number was picked since <see cref="TakeStep"/> was last called.</summary>
+        private bool _stepped;
+
         /// <summary>The part of a pixel the wheel turned the drum by and it has not gone yet.</summary>
         private int _wheelRest;
 
@@ -88,11 +91,20 @@ namespace Aura.UI.Touch
             return _first + (((place % count) + count) % count);
         }
 
+        /// <summary>Whether the drum went to another number since the last call.</summary>
+        public bool TakeStep()
+        {
+            bool stepped = _stepped;
+            _stepped = false;
+            return stepped;
+        }
+
         /// <summary>Stops the drum on the number picked.</summary>
         public void Stop()
         {
             _scroller.Stop();
             _held = false;
+            _stepped = false;
             _wheelRest = 0;
             Offset = 0;
         }
@@ -114,6 +126,7 @@ namespace Aura.UI.Touch
             if (At(direction) is int next)
             {
                 _value = next;
+                _stepped = true;
                 Offset -= direction * RowHeight;
                 _turned = 0;
                 _changed();
@@ -188,6 +201,7 @@ namespace Aura.UI.Touch
             {
                 int direction = Math.Sign(Offset);
                 _value = next;
+                _stepped = true;
                 Offset -= direction * RowHeight;
             }
 

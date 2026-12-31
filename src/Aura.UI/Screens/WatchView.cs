@@ -51,7 +51,7 @@ namespace Aura.UI.Screens
         private const int MarkReach = 70;
         private const int MinThumb = 18;
 
-        /// <summary>How far the column scrolls for a notch of the wheel.</summary>
+        /// <summary>How far the column scrolls for a notch of the wheel, which is a step of it.</summary>
         private const int NotchDistance = 40;
 
         /// <summary>What nears the top or the bottom of the panel fades over this height, while the column goes on that way.</summary>
@@ -92,8 +92,20 @@ namespace Aura.UI.Screens
         /// <summary>The part of a pixel the wheel turned by and the column has not scrolled yet.</summary>
         private int _wheelRest;
 
+        /// <summary>How far the column scrolled past its last step, and whether it made one in this pass.</summary>
+        private int _stepRest;
+        private bool _stepped;
+
         /// <summary>The screen shown, null before the first one.</summary>
         public ScreenLayout? Screen { get; private set; }
+
+        /// <summary>
+        /// Called after a pass in which the finger or the wheel, or what the finger threw, moved the
+        /// screen by a step: the column by a notch of the wheel, or a number that is picked to
+        /// another. Once a pass at most, however far it went. A watch that has a vibrator knocks
+        /// there.
+        /// </summary>
+        public Action? Stepped { get; set; }
 
         /// <param name="outside">What the panel is outside its circle: transparent only when something behind it covers the screen.</param>
         public WatchView(int x, int y, int size, Color outside) : base(x, y, size, size)
@@ -112,6 +124,7 @@ namespace Aura.UI.Screens
             _dragging = false;
             _pulling = false;
             _pull = 0;
+            _stepRest = 0;
             _scroller.Stop();
             Screen = screen;
 
@@ -167,6 +180,11 @@ namespace Aura.UI.Screens
 
             TellEnds(screen);
             Refresh();
+            if (_stepped | screen.OpenDialog?.Field?.Picker?.TakeStep() == true)
+            {
+                _stepped = false;
+                Stepped?.Invoke();
+            }
         }
 
         /// <summary>
@@ -527,6 +545,9 @@ namespace Aura.UI.Screens
                 return false;
             }
 
+            _stepRest += target - screen.Scroll;
+            _stepped |= Math.Abs(_stepRest) >= NotchDistance;
+            _stepRest %= NotchDistance;
             screen.Scroll = target;
             MarkDirty();
             return true;
