@@ -145,10 +145,20 @@ namespace Aura.UI.Components
             for (int i = 0; i < Children.Count; i++)
             {
                 Component child = Children[i];
-                if (child.Visible)
+                if (!child.Visible)
+                {
+                    continue;
+                }
+
+                // One that did not change still has its picture. A container's is made of others, which it looks at itself.
+                if (child.IsDirty() || child.ForceDirty || child is Container)
                 {
                     child.Draw(this);
                     child.MarkCleaned();
+                }
+                else
+                {
+                    child.DrawInParent();
                 }
             }
         }
