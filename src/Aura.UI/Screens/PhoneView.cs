@@ -218,7 +218,7 @@ namespace Aura.UI.Screens
             changed |= dialogs.HasChanged();
             if (changed)
             {
-                MarkDirty();
+                MarkChildChanged();
             }
 
             return changed;

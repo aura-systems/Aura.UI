@@ -384,6 +384,8 @@ namespace Aura.UI.Input
 
             if (Gui.Icons.TryGet(name, out cursor))
             {
+                // The next frame takes the cursor away from here.
+                Gui.Windows.Invalidate(x, y, cursor.Width, cursor.Height);
                 screen.DrawImage(cursor, x, y);
             }
         }

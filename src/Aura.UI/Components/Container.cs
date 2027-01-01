@@ -2,6 +2,7 @@
 
 #nullable enable
 
+using System.Collections.Generic;
 using System.Drawing;
 using Aura.UI.Skins;
 
@@ -15,6 +16,12 @@ namespace Aura.UI.Components
     /// </summary>
     public class Container : Component
     {
+        /// <summary>The components on it when it was last drawn, in their order.</summary>
+        private readonly List<Component> _drawnChildren = [];
+
+        /// <summary>Whether more than the components on it changed since it was last drawn.</summary>
+        private bool _isChanged = true;
+
         /// <param name="frame">The frame of a skin drawn under the components, null for nothing under them.</param>
         public Container(int x, int y, int width, int height, Frame? frame = null) : base(x, y, width, height)
         {
@@ -61,10 +68,72 @@ namespace Aura.UI.Components
 
             if (changed)
             {
-                MarkDirty();
+                MarkChildChanged();
             }
 
             return changed;
+        }
+
+        public override void MarkDirty()
+        {
+            _isChanged = true;
+            base.MarkDirty();
+        }
+
+        /// <summary>The container is to be drawn again for the components on it, and for nothing else.</summary>
+        protected void MarkChildChanged()
+        {
+            base.MarkDirty();
+        }
+
+        /// <summary>A container that did not change itself changes the screen only where the components on it did.</summary>
+        internal override void InvalidateChanges()
+        {
+            if (_isChanged || ForceDirty || HasMoved || !HasDrawnChildren())
+            {
+                base.InvalidateChanges();
+                return;
+            }
+
+            for (int i = 0; i < Children.Count; i++)
+            {
+                Component child = Children[i];
+                if (child.IsDirty() || child.ForceDirty || child.HasMoved)
+                {
+                    child.InvalidateChanges();
+                }
+            }
+        }
+
+        internal override void TakeDrawnArea()
+        {
+            base.TakeDrawnArea();
+            _isChanged = false;
+            _drawnChildren.Clear();
+            for (int i = 0; i < Children.Count; i++)
+            {
+                _drawnChildren.Add(Children[i]);
+                Children[i].TakeDrawnArea();
+            }
+        }
+
+        /// <summary>Whether the components on it are the ones that were there when it was last drawn, in the same order.</summary>
+        private bool HasDrawnChildren()
+        {
+            if (_drawnChildren.Count != Children.Count)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < Children.Count; i++)
+            {
+                if (!ReferenceEquals(_drawnChildren[i], Children[i]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         public override void Draw()
