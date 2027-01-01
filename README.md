@@ -69,6 +69,7 @@ using Aura.UI.Touch;
 // Once, when the kernel starts.
 Canvas canvas = Canvas.GetFullScreen();
 Gui.Initialize(canvas, font);
+Gui.Windows.ComposesChangesOnly = true;                 // a frame composes what changed, and not the whole screen
 
 Skin skin = new(skinXml, name => ReadBitmap(name));     // the host's own files
 ThemeColors colors = new() { Text = Color.White, DimText = Color.Silver, OffText = Color.Gray };
@@ -97,6 +98,8 @@ if (view.HasChanged())
   <Button text="Start" onClick="start" />
 </Screen>
 ```
+
+With `ComposesChangesOnly`, a system that draws on the canvas itself, over the components, calls `Gui.Windows.Invalidate` with the rectangle it drew on: the next frame puts the components back there. The kit does it for its own `PointerMark` and `DrawCursor`.
 
 The code of the screen finds an element by its id and sets its properties:
 

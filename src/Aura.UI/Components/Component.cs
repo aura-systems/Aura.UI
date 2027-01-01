@@ -147,7 +147,18 @@ namespace Aura.UI.Components
         private int _absoluteX;
         private int _absoluteY;
 
+        /// <summary>Where the component was on the screen when it was last drawn, empty when it was not shown.</summary>
+        private Rectangle _drawnArea;
+
         private Canvas Buffer => _buffer ??= NewBuffer(Width, Height);
+
+        /// <summary>Where the component is on the screen.</summary>
+        internal Rectangle ScreenArea => new Rectangle(_absoluteX, _absoluteY, Width, Height);
+
+        /// <summary>Whether the component came, went, moved or changed size since it was last drawn.</summary>
+        internal bool HasMoved => _drawnArea != ShownArea;
+
+        private Rectangle ShownArea => Visible ? ScreenArea : Rectangle.Empty;
 
         public Component(int x, int y, int width, int height)
         {
@@ -424,6 +435,23 @@ namespace Aura.UI.Components
         public virtual void MarkCleaned()
         {
             _dirty = false;
+        }
+
+        /// <summary>
+        /// Tells the window manager what of the screen the draw that follows changes: where the
+        /// component was, and where it is.
+        /// </summary>
+        internal virtual void InvalidateChanges()
+        {
+            Gui.Windows.Invalidate(_drawnArea);
+            TakeDrawnArea();
+            Gui.Windows.Invalidate(_drawnArea);
+        }
+
+        /// <summary>The component is about to be drawn where it is now.</summary>
+        internal virtual void TakeDrawnArea()
+        {
+            _drawnArea = ShownArea;
         }
 
         public void SetNormalFrame(Frame frame)

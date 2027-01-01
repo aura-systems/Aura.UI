@@ -42,8 +42,33 @@ namespace Aura.UI.Components
         public List<Bounds> RefreshRects = new List<Bounds>();
         public List<Bounds> ResizeRects = new List<Bounds>();
 
+        /// <summary>
+        /// Whether a frame composes only what changed since the one before, where it otherwise
+        /// composes the whole screen. The kit knows what its components changed: one is drawn in its
+        /// Draw, and nowhere else. A host that draws on the screen itself says where with Invalidate.
+        /// The root components cover the screen: what none covers is black.
+        /// </summary>
+        public bool ComposesChangesOnly
+        {
+            get
+            {
+                return _changes != null;
+            }
+            set
+            {
+                if (value != ComposesChangesOnly)
+                {
+                    _changes = value ? new ScreenChanges(_screen) : null;
+                }
+            }
+        }
+
         private int _highestZIndex = -1;
         private Canvas _screen;
+
+        /// <summary>What the next frame has to compose, null while every frame composes the whole screen.</summary>
+        private ScreenChanges _changes;
+        private bool _menuWasOpen;
 
         public void AddComponent(Component component)
         {
@@ -102,6 +127,20 @@ namespace Aura.UI.Components
         }
 
         /// <summary>
+        /// Has the next frame compose that rectangle of the screen again: the host drew on it, or is
+        /// to take away what it drew. Nothing while every frame composes the whole screen.
+        /// </summary>
+        public void Invalidate(int x, int y, int width, int height)
+        {
+            Invalidate(new Rectangle(x, y, width, height));
+        }
+
+        internal void Invalidate(Rectangle area)
+        {
+            _changes?.Add(area);
+        }
+
+        /// <summary>
         /// Draws a frame: the components that changed into their buffers, then every visible root
         /// component onto the screen, in z order, then the host's layers and the open context menu.
         /// </summary>
@@ -117,6 +156,16 @@ namespace Aura.UI.Components
 
             // Sort z index
             InsertionSortByZIndex(Component.Components);
+
+            // A menu and the outlines of Debug are drawn over the components, anywhere.
+            bool menuIsOpen = ContextMenu != null && ContextMenu.Opened;
+
+            if (_changes != null && (Debug || menuIsOpen || _menuWasOpen))
+            {
+                _changes.AddAll();
+            }
+
+            _menuWasOpen = menuIsOpen;
 
             DrawComponents();
 
@@ -151,6 +200,7 @@ namespace Aura.UI.Components
                 {
                     if (component.IsDirty() || component.ForceDirty)
                     {
+                        InvalidateChanges(component);
                         component.Draw();
                         component.MarkCleaned();
 
@@ -174,6 +224,7 @@ namespace Aura.UI.Components
                     {
                         if (child.IsDirty() || child.ForceDirty)
                         {
+                            InvalidateChanges(child);
                             child.Draw(child.Parent);
                             child.MarkCleaned();
 
@@ -190,10 +241,20 @@ namespace Aura.UI.Components
                     }
                 }
 
-                if (component.IsRoot && component.Visible)
+                if (_changes == null && component.IsRoot && component.Visible)
                 {
                     DrawComponent(component);
                 }
+            }
+
+            _changes?.Compose(Component.Components);
+        }
+
+        private void InvalidateChanges(Component component)
+        {
+            if (_changes != null)
+            {
+                component.InvalidateChanges();
             }
         }
 
@@ -224,6 +285,11 @@ namespace Aura.UI.Components
         public void SetScreen(Canvas screen)
         {
             _screen = screen;
+
+            if (_changes != null)
+            {
+                _changes = new ScreenChanges(screen);
+            }
         }
 
         private void AddClickRect(Component component, Bounds rectangle)

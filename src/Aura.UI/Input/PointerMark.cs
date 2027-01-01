@@ -57,6 +57,9 @@ namespace Aura.UI.Input
         /// <summary>Draws the mark on the screen. Call it once the frame is composed, before it is shown.</summary>
         public void Draw(Canvas screen)
         {
+            // The next frame takes the mark away from here. The ring's soft edge goes a pixel past its radius.
+            int reach = _radius + 1;
+            Gui.Windows.Invalidate(_x - reach, _y - reach, reach * 2, reach * 2);
             SoftShapes.DrawRing(screen, _x, _y, _radius, IsPressed ? _pressedThickness : _thickness, _color);
         }
     }
